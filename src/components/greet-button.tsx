@@ -9,8 +9,8 @@ import type { ThemeColors } from '@/theme/theme';
 import { useThemeColors } from '@/theme/use-theme';
 
 /**
- * Botón "Saludar por WhatsApp": abre el chat de la persona con el saludo ya
- * escrito (se puede editar antes de enviarlo). Solo aparece si el tipo tiene
+ * Botón "Saludar por WhatsApp": abre el chat de la persona (sin mensaje
+ * precargado, cada uno escribe lo que quiera). Solo aparece si el tipo tiene
  * saludo por WhatsApp y el evento tiene teléfono.
  *
  * 💡 Aprendizaje: `Linking.openURL` le pasa el link al sistema operativo, que
@@ -25,7 +25,7 @@ export function GreetButton({ event }: { event: EventItem }) {
   if (!canGreet(event, capabilities)) return null;
 
   const open = async () => {
-    const url = whatsappUrl(event, capabilities);
+    const url = whatsappUrl(event);
     if (!url) return;
 
     try {

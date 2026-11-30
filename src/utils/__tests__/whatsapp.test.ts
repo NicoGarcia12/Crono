@@ -1,5 +1,5 @@
 import { capabilitiesOf } from '@/test-utils';
-import { canGreet, greetingMessage, normalizePhone, whatsappUrl } from '@/utils/whatsapp';
+import { canGreet, normalizePhone, whatsappUrl } from '@/utils/whatsapp';
 
 describe('normalizePhone', () => {
   it('limpia separadores cuando el número ya trae código de país', () => {
@@ -30,25 +30,13 @@ describe('normalizePhone', () => {
   });
 });
 
-describe('greetingMessage', () => {
-  it('saluda con el nombre de pila en un cumpleaños', () => {
-    expect(greetingMessage({ title: 'Ana Perez' }, capabilitiesOf('cumpleanos'))).toBe('¡Feliz cumple, Ana! 🎉');
-  });
-
-  it('en un tipo sin edad, saluda sin desear feliz cumple', () => {
-    expect(greetingMessage({ title: 'Ana' }, ['whatsapp'])).toBe('¡Hola, Ana!');
-  });
-});
-
 describe('whatsappUrl', () => {
-  it('arma el link de wa.me con el saludo codificado', () => {
-    const url = whatsappUrl({ title: 'Ana', phone: '+54 9 11 5555-0001' }, capabilitiesOf('cumpleanos'));
-
-    expect(url).toBe(`https://wa.me/5491155550001?text=${encodeURIComponent('¡Feliz cumple, Ana! 🎉')}`);
+  it('arma el link de wa.me que abre solo el chat, sin mensaje precargado', () => {
+    expect(whatsappUrl({ phone: '+54 9 11 5555-0001' })).toBe('https://wa.me/5491155550001');
   });
 
   it('devuelve null si el evento no tiene teléfono', () => {
-    expect(whatsappUrl({ title: 'Ana', phone: null }, capabilitiesOf('cumpleanos'))).toBeNull();
+    expect(whatsappUrl({ phone: null })).toBeNull();
   });
 });
 

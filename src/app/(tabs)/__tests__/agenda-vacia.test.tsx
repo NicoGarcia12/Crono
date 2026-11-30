@@ -44,7 +44,7 @@ describe("Agenda vacía", () => {
     await renderWithStore(<AgendaScreen />);
 
     await fireEvent.changeText(
-      screen.getByPlaceholderText("Buscar por nombre, tipo o descripción…"),
+      screen.getByPlaceholderText("Buscar eventos…"),
       "Pepe",
     );
 

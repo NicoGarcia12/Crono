@@ -193,7 +193,7 @@ describe('<EventForm />', () => {
   it('el aniversario es una conmemoración: sin teléfono ni edad', async () => {
     await renderForm();
 
-    await fireEvent.press(screen.getByText('Aniversario'));
+    await fireEvent.press(screen.getByText('Fecha especial'));
 
     expect(screen.queryByLabelText('Teléfono')).toBeNull();
     expect(screen.queryByLabelText('Edad que cumple este año')).toBeNull();

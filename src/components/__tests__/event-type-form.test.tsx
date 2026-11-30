@@ -133,7 +133,7 @@ describe('<EventTypeForm />', () => {
     expect(screen.queryByLabelText('¿Ya lo saludé?')).toBeNull();
     expect(
       screen.getByText(
-        'Edad, Años transcurridos y ¿Ya lo saludé? necesitan una base que se repita todos los años: probá con Cumpleaños o Aniversario.',
+        'Edad, Años transcurridos y ¿Ya lo saludé? necesitan una base que se repita todos los años: probá con Cumpleaños o Fecha especial.',
       ),
     ).toBeTruthy();
     expect(screen.getByLabelText('Saludo por WhatsApp')).toBeTruthy();

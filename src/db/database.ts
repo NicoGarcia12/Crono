@@ -20,7 +20,7 @@ let db: SQLite.SQLiteDatabase | null = null;
 let initPromise: Promise<void> | null = null;
 
 /** Versión actual del esquema. Al agregar tablas/columnas, subir el número y agregar una migración. */
-const DATABASE_VERSION = 15;
+const DATABASE_VERSION = 16;
 
 export function initDatabase(): Promise<void> {
   if (db) return Promise.resolve(); // ya inicializada
@@ -444,6 +444,22 @@ async function migrate(database: SQLite.SQLiteDatabase): Promise<void> {
       await database.execAsync('PRAGMA user_version = 15');
     });
     currentVersion = 15;
+  }
+
+  if (currentVersion === 15) {
+    // v16: el tipo y la base de fábrica "Aniversario" pasan a llamarse "Fecha
+    // especial". La etiqueta está guardada en la DB (se sembró en v11/v12), así
+    // que se actualiza solo si sigue con el nombre por defecto: si el usuario
+    // la personalizó, se respeta. La clave interna 'aniversario' no cambia y
+    // los eventos no se tocan.
+    await database.withTransactionAsync(async () => {
+      await database.execAsync(`
+        UPDATE event_types SET label = 'Fecha especial' WHERE key = 'aniversario' AND is_builtin = 1 AND label = 'Aniversario';
+        UPDATE event_bases SET label = 'Fecha especial' WHERE key = 'aniversario' AND is_builtin = 1 AND label = 'Aniversario';
+      `);
+      await database.execAsync('PRAGMA user_version = 16');
+    });
+    currentVersion = 16;
   }
 
 }

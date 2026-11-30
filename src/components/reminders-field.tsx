@@ -101,7 +101,7 @@ export function RemindersField({ value, onChange }: RemindersFieldProps) {
         <TextInput
           style={styles.amountInput}
           accessibilityLabel="Cantidad del recordatorio"
-          placeholder="2"
+          placeholder="1"
           placeholderTextColor={colors.textSubtle}
           keyboardType="number-pad"
           value={amount}

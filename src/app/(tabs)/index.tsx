@@ -75,7 +75,7 @@ export default function AgendaScreen() {
           value={query}
           onChange={setQuery}
           label="Buscar eventos"
-          placeholder="Buscar por nombre, tipo o descripción…"
+          placeholder="Buscar eventos…"
         />
       </View>
 

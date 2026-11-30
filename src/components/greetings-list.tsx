@@ -123,7 +123,7 @@ export function GreetingsList({
         <TextInput
           style={[styles.input, styles.grow]}
           accessibilityLabel="Nombre de quien me saludó"
-          placeholder="Nombre"
+          placeholder="Ej: Juan"
           placeholderTextColor={colors.textSubtle}
           value={name}
           onChangeText={setName}

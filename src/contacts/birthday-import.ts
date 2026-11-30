@@ -133,17 +133,18 @@ export function buildCandidates(
     .sort((a, b) => a.name.localeCompare(b.name, 'es'));
 }
 
-/**
- * Convierte un contacto + la fecha elegida en el evento que se guarda en la agenda.
- * Si se usa la fecha sugerida y el contacto no traía año, queda marcado como
- * "año desconocido" (el año de la fecha es solo de relleno).
- */
-export function candidateToEvent(
-  candidate: ContactCandidate,
-  date: string,
-  name: string = candidate.name,
-): NewEvent {
-  const yearUnknown = date === candidate.suggestedDate && !candidate.suggestedHasYear ? 1 : 0;
+/** Lo que se eligió en el asistente para un contacto: fecha, nombre y si se sabe el año. */
+export interface BirthdayChoice {
+  candidate: ContactCandidate;
+  /** 'YYYY-MM-DD'; si `yearUnknown` es 1, el año es solo de relleno. */
+  date: string;
+  /** Nombre con el que se guarda el evento; por defecto el del contacto, pero es editable. */
+  name: string;
+  yearUnknown: 0 | 1;
+}
+
+/** Convierte lo elegido para un contacto en el evento que se guarda en la agenda. */
+export function candidateToEvent({ candidate, date, name, yearUnknown }: BirthdayChoice): NewEvent {
   return {
     title: name,
     type: 'cumpleanos',

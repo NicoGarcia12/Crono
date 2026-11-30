@@ -302,7 +302,7 @@ export default function PerfilScreen() {
       <View style={styles.infoCard}>
         <InfoRow
           icon="lock-closed"
-          text="La app pide la huella, cara o credencial de tu celular al abrirse y al volver después de más de 2 minutos fuera. Sin credencial del sistema, necesitás configurar una para entrar."
+          text="Si tu celular tiene bloqueo (PIN, patrón, huella o cara), Crono lo pide para abrir tu agenda."
         />
         {Platform.OS === "ios" ? (
           <InfoRow

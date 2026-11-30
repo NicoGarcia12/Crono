@@ -15,6 +15,7 @@ import type {
   Note,
   ReminderInput,
 } from '@/types';
+import { isIsoDay } from '@/utils/dates';
 
 /**
  * Copia de seguridad: exportar toda la agenda a un archivo de texto (JSON) y
@@ -38,6 +39,10 @@ import type {
  *   traiga.
  * - Una versión mayor que la de esta app se rechaza; una menor que 1 o que no
  *   es entera, también.
+ * - Campos opcionales que se sumaron sin cambiar de versión (las copias que
+ *   no los traen se leen con su valor de antes): `yearUnknown` de los eventos,
+ *   `required` de los campos y `date` de las notas (el día de la nota; sin él,
+ *   o si no es una fecha válida, la nota queda general).
  * - Quedan EXCLUIDOS en cualquier versión: las fotos (de eventos y de perfil)
  *   y las ideas de regalo. Un restore nunca los borra ni los modifica.
  */
@@ -200,7 +205,7 @@ export function buildBackup(snapshot: BackupSnapshot, now: Date = new Date()): B
         ...(fieldValues ? { fieldValues } : {}),
       };
     }),
-    notes: snapshot.notes.map(({ title, content }) => ({ title, content })),
+    notes: snapshot.notes.map(({ title, content, date }) => ({ title, content, date })),
     // Un saludo apunta a su evento por `ref`. Si apunta a un evento que ya no existe es un huérfano (el borrado
     // debió llevárselo por cascada): no se exporta ni se reconvierte en invitado.
     greetings: snapshot.greetings.flatMap(({ year, eventId, name, phone, greeted }): BackupGreeting[] => {
@@ -452,14 +457,15 @@ export function matchExisting<T, E>(
 
 /**
  * Un evento es "el mismo" si coinciden título, tipo y fecha; una nota, si
- * coinciden título y contenido; un saludo, si coinciden año, nombre y teléfono.
+ * coinciden título, contenido y día (la misma nota en otro día es otra); un
+ * saludo, si coinciden año, nombre y teléfono.
  */
 export function eventKey(event: Pick<EventItem, 'title' | 'type' | 'date'>): string {
   return `${event.title.trim().toLowerCase()}|${event.type}|${event.date}`;
 }
 
-export function noteKey(note: Pick<Note, 'title' | 'content'>): string {
-  return `${note.title.trim().toLowerCase()}|${note.content.trim()}`;
+export function noteKey(note: Pick<Note, 'title' | 'content' | 'date'>): string {
+  return `${note.title.trim().toLowerCase()}|${note.content.trim()}|${note.date ?? ''}`;
 }
 
 export function greetingKey(greeting: Pick<Greeting, 'year' | 'name' | 'phone'>): string {
@@ -548,7 +554,7 @@ function toEvent(value: unknown, v2: boolean): BackupEvent[] {
   // vacío. Si esa clave ya no existe al restaurar, se ve con el ícono/color
   // de reserva (FALLBACK_EVENT_TYPE_META) — no rompe la restauración.
   const typeOk = typeof type === 'string' && type.trim().length > 0;
-  const dateOk = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const dateOk = isIsoDay(date);
   const yearlyOk = yearly === 0 || yearly === 1;
   if (!titleOk || !typeOk || !dateOk || !yearlyOk) return [];
 
@@ -598,11 +604,12 @@ function toReminders(value: unknown): ReminderInput[] {
 
 function toNote(value: unknown): NewNote[] {
   if (!isRecord(value)) return [];
-  const { title, content } = value;
+  const { title, content, date } = value;
   if (typeof title !== 'string' || typeof content !== 'string') return [];
   if (title.trim().length === 0 && content.trim().length === 0) return [];
 
-  return [{ title, content }];
+  // Las copias anteriores a las notas por día no traen `date`: quedan generales.
+  return [{ title, content, date: isIsoDay(date) ? date : null }];
 }
 
 function isValidYear(year: unknown): year is number {

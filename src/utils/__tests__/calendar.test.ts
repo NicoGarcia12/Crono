@@ -2,6 +2,7 @@ import {
   buildMonthGrid,
   buildWeek,
   eventsByDay,
+  notesByDay,
   greetableInMonth,
   periodLabel,
   shiftMonth,
@@ -11,7 +12,7 @@ import {
 import { defaultHasCapability } from '@/test-utils';
 import { countdownLabel, dateToIso, dateToTime, formatRelative, nextOccurrence, toLocalDate } from '@/utils/dates';
 import { reminderDate } from '@/utils/reminders';
-import type { EventItem } from '@/types';
+import type { EventItem, Note } from '@/types';
 
 const evento = (over: Partial<EventItem> & { id: number }): EventItem => ({
   title: 'Evento',
@@ -181,6 +182,30 @@ describe('eventsByDay', () => {
     const dos = evento({ id: 6, type: 'cita_medica', date: '2026-07-20' });
 
     expect(eventsByDay([uno, dos], days).get('2026-07-20')).toEqual([uno, dos]);
+  });
+});
+
+describe('notesByDay', () => {
+  const nota = (over: Partial<Note> & { id: number }): Note => ({
+    title: 'Nota',
+    content: '',
+    date: null,
+    createdAt: '2026-07-01T10:00:00.000Z',
+    updatedAt: '2026-07-01T10:00:00.000Z',
+    ...over,
+  });
+
+  it('agrupa las notas de un día por su fecha y deja afuera las generales', () => {
+    const general = nota({ id: 1 });
+    const lunes = nota({ id: 2, date: '2026-07-13' });
+    const otraDelLunes = nota({ id: 3, date: '2026-07-13' });
+    const martes = nota({ id: 4, date: '2026-07-14' });
+
+    const byDay = notesByDay([general, lunes, otraDelLunes, martes]);
+
+    expect([...byDay.keys()]).toEqual(['2026-07-13', '2026-07-14']);
+    expect(byDay.get('2026-07-13')).toEqual([lunes, otraDelLunes]);
+    expect(byDay.get('2026-07-14')).toEqual([martes]);
   });
 });
 

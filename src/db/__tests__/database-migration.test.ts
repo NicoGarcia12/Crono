@@ -38,7 +38,7 @@ describe('migración de recordatorios v1 a v2', () => {
     await initDatabase();
 
     // Cada paso confirma esquema/datos y user_version en la misma transacción.
-    expect(database.withTransactionAsync).toHaveBeenCalledTimes(14);
+    expect(database.withTransactionAsync).toHaveBeenCalledTimes(15);
     expect(database.execAsync).toHaveBeenCalledWith('PRAGMA user_version = 2');
   });
 
@@ -75,8 +75,8 @@ describe('migración de recordatorios v1 a v2', () => {
 
     await initDatabase();
 
-    // Un intento fallido de v2 más los catorce pasos confirmados de v2 a v15.
-    expect(database.withTransactionAsync).toHaveBeenCalledTimes(15);
+    // Un intento fallido de v2 más los quince pasos confirmados de v2 a v16.
+    expect(database.withTransactionAsync).toHaveBeenCalledTimes(16);
     expect(appliedMigrationStatements).toContain('PRAGMA user_version = 2');
   });
 });
@@ -167,6 +167,18 @@ describe('migración de tipos componibles v11 a v12', () => {
     expect(sql).toMatch(/SELECT 'mi_cumpleanos', 'Mi cumpleaños'[\s\S]*'cumpleanos', '\[\]', 1/);
     expect(sql).toContain("UPDATE events SET type = 'mi_cumpleanos' WHERE is_mine = 1");
     expect(database.applied()).toContain('PRAGMA user_version = 15');
+  });
+
+  it('v16 agrega el día opcional de las notas: las existentes quedan generales (NULL)', async () => {
+    const database = v11Database();
+    const { initDatabase }: typeof import('@/db/database') = require('@/db/database');
+    await initDatabase();
+
+    const applied = database.applied();
+    // Columna nueva sin DEFAULT ni UPDATE: ninguna nota existente se toca ni se pierde.
+    expect(applied).toContain('ALTER TABLE notes ADD COLUMN date TEXT');
+    expect(applied.join('\n')).not.toMatch(/UPDATE notes|DELETE FROM notes/);
+    expect(applied.indexOf('ALTER TABLE notes ADD COLUMN date TEXT')).toBeLessThan(applied.indexOf('PRAGMA user_version = 16'));
   });
 
   it('si falla a mitad de camino no deja nada aplicado y se puede reintentar', async () => {

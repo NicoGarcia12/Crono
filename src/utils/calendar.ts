@@ -1,4 +1,4 @@
-import type { Capability, EventItem } from '@/types';
+import type { Capability, EventItem, Note } from '@/types';
 import { annualOccurrence, dateToIso, toLocalDate } from '@/utils/dates';
 
 /**
@@ -97,6 +97,22 @@ export function eventsByDay(events: EventItem[], days: Date[]): Map<string, Even
     }
   }
 
+  return byDay;
+}
+
+/**
+ * Agrupa las notas de un día por su fecha ('YYYY-MM-DD'). Las notas generales
+ * (sin día) no van a ningún día del calendario. A diferencia de los eventos,
+ * una nota es de un día puntual: no se repite.
+ */
+export function notesByDay(notes: Note[]): Map<string, Note[]> {
+  const byDay = new Map<string, Note[]>();
+  for (const note of notes) {
+    if (note.date === null) continue;
+    const list = byDay.get(note.date) ?? [];
+    list.push(note);
+    byDay.set(note.date, list);
+  }
   return byDay;
 }
 

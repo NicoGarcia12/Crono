@@ -5,11 +5,16 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { SearchField } from '@/components/search-field';
 import { useAppSelector } from '@/store';
+import { formatLongDate } from '@/utils/dates';
 import { filterNotes } from '@/utils/search';
 import type { ThemeColors } from '@/theme/theme';
 import { useThemeColors } from '@/theme/use-theme';
 
-/** Pestaña de notas personales, ordenadas por última modificación. */
+/**
+ * Pestaña de notas personales, ordenadas por última modificación. Las notas
+ * de un día llevan arriba ese día, destacado; las generales, solo cuándo se
+ * modificaron por última vez.
+ */
 export default function NotasScreen() {
   const colors = useThemeColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -35,8 +40,15 @@ export default function NotasScreen() {
         renderItem={({ item }) => (
           <Pressable
             style={styles.card}
+            accessibilityRole="button"
             onPress={() => router.push({ pathname: '/nota/[id]', params: { id: String(item.id) } })}
           >
+            {item.date ? (
+              <View style={styles.dayBadge}>
+                <Ionicons name="calendar" size={13} color={colors.primary} />
+                <Text style={styles.dayBadgeText}>{`Para el ${formatLongDate(item.date)}`}</Text>
+              </View>
+            ) : null}
             <Text style={styles.title} numberOfLines={1}>
               {item.title}
             </Text>
@@ -45,9 +57,11 @@ export default function NotasScreen() {
                 {item.content}
               </Text>
             ) : null}
-            <Text style={styles.date}>
-              {new Date(item.updatedAt).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' })}
-            </Text>
+            {item.date ? null : (
+              <Text style={styles.date}>
+                {new Date(item.updatedAt).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </Text>
+            )}
           </Pressable>
         )}
         contentContainerStyle={found.length === 0 ? styles.emptyContainer : styles.listContent}
@@ -92,6 +106,17 @@ const makeStyles = (c: ThemeColors) =>
     shadowOffset: { width: 0, height: 2 },
   },
   title: { fontSize: 16, fontWeight: '600', color: c.text },
+  dayBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    backgroundColor: c.surfaceAlt,
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  dayBadgeText: { fontSize: 12, fontWeight: '600', color: c.primary },
   snippet: { fontSize: 14, color: c.textMuted, lineHeight: 19 },
   date: { fontSize: 12, color: c.textSubtle, marginTop: 2 },
   emptyContainer: { flexGrow: 1, justifyContent: 'center' },

@@ -33,14 +33,12 @@ describe('<GreetButton />', () => {
     jest.restoreAllMocks();
   });
 
-  it('abre WhatsApp con el saludo ya escrito', async () => {
+  it('abre el chat de WhatsApp sin mensaje precargado', async () => {
     await renderWithStore(<GreetButton event={evento({})} />);
 
     await fireEvent.press(screen.getByLabelText('Saludar por WhatsApp'));
 
-    expect(Linking.openURL).toHaveBeenCalledWith(
-      `https://wa.me/5491155550001?text=${encodeURIComponent('¡Feliz cumple, Ana! 🎉')}`,
-    );
+    expect(Linking.openURL).toHaveBeenCalledWith('https://wa.me/5491155550001');
   });
 
   it('no se muestra si el cumpleaños no tiene teléfono', async () => {

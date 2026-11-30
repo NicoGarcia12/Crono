@@ -309,14 +309,15 @@ describe('<EventForm />', () => {
       });
 
       await fireEvent.press(screen.getByText('Guardar'));
-      expect(screen.getByText('No se pudo guardar: SQLite sin espacio')).toBeTruthy();
+      expect(screen.getByText('No se pudo guardar el evento. Lo que cargaste sigue acá: volvé a intentarlo.')).toBeTruthy();
+      expect(screen.queryByText(/SQLite/)).toBeNull();
       expect(screen.getByDisplayValue('0')).toBeTruthy();
       await fireEvent.press(screen.getByText('Guardar'));
 
       expect(onSubmit).toHaveBeenCalledTimes(2);
       expect(onSubmit.mock.calls[1]).toEqual(onSubmit.mock.calls[0]);
       expect(onSubmit.mock.calls[1][0].fieldValues).toEqual({ 1: '["Agua"]', 3: '0' });
-      expect(screen.queryByText('No se pudo guardar: SQLite sin espacio')).toBeNull();
+      expect(screen.queryByText(/No se pudo guardar el evento/)).toBeNull();
     });
 
     it('conserva capacidades válidas y campos de base y tipo en un tipo propio', async () => {

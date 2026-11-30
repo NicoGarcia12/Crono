@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 
-import { errorMessage } from '@/components/confirm';
 import type { NewNote, Note } from '@/types';
 import type { ThemeColors } from '@/theme/theme';
 import { useThemeColors } from '@/theme/use-theme';
@@ -37,7 +36,9 @@ export function NoteForm({ initial, submitLabel, disabled = false, onSubmit }: N
       await onSubmit({ title: title.trim(), content: content.trim() });
       // El caller navega al confirmar: mantenemos la traba hasta desmontar.
     } catch (error: unknown) {
-      setSubmitError(`No se pudo guardar: ${errorMessage(error)}. Tu texto sigue acá; volvé a tocar «${submitLabel}» para reintentar.`);
+      // La persona ve qué pasó y qué hacer; el error técnico queda en la consola.
+      console.error('No se pudo guardar la nota', error);
+      setSubmitError(`No se pudo guardar la nota. Tu texto sigue acá; volvé a tocar «${submitLabel}» para reintentar.`);
       submitting.current = false;
       setSaving(false);
     }

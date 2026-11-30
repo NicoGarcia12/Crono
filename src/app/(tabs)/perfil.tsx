@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AppState,
   Linking,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -54,8 +53,6 @@ export default function PerfilScreen() {
   );
   const photoUri = useAppSelector((state) => state.settings.photoUri);
   const events = useAppSelector((state) => state.events.items);
-  const eventCount = events.length;
-  const noteCount = useAppSelector((state) => state.notes.items.length);
 
   const myBirthday = events.find((event) => event.isMine === 1);
 
@@ -158,20 +155,19 @@ export default function PerfilScreen() {
       const { title, message } = describeRestore(summary);
       notify(title, message);
     } catch (error) {
-      // Un string es un rechazo de parseBackup (archivo inválido). Cualquier otra
-      // cosa es una falla al restaurar: se muestra su mensaje en vez de culpar al archivo.
+      // Un string es un rechazo de parseBackup (archivo inválido), ya escrito para la persona.
       if (typeof error === "string") {
         notify("No se pudo restaurar", error);
         return;
       }
-      console.error("Falló la restauración del backup", error);
-      const detail = (error as { message?: string } | null)?.message;
-      notify(
-        "No se pudo restaurar",
-        detail
-          ? `Error al restaurar: ${detail}`
-          : "Error inesperado al restaurar.",
-      );
+      // El thunk ya armó un mensaje amable (y logueó la causa técnica); el detalle
+      // crudo nunca se muestra: a la consola, que es para quien desarrolla.
+      console.error("Falló la restauración de la copia de seguridad", error);
+      const message =
+        error !== null && typeof error === "object" && "message" in error && typeof error.message === "string"
+          ? error.message
+          : "No se cambió nada de tu agenda: podés volver a intentarlo.";
+      notify("No se pudo restaurar", message);
     }
   };
 
@@ -206,17 +202,6 @@ export default function PerfilScreen() {
           <Ionicons name="pencil" size={16} color={colors.textSubtle} />
         </Pressable>
       )}
-
-      <View style={styles.statsRow}>
-        <View style={styles.statBox}>
-          <Text style={styles.statNumber}>{eventCount}</Text>
-          <Text style={styles.statLabel}>Eventos</Text>
-        </View>
-        <View style={styles.statBox}>
-          <Text style={styles.statNumber}>{noteCount}</Text>
-          <Text style={styles.statLabel}>Notas</Text>
-        </View>
-      </View>
 
       <MyBirthdayCard
         event={myBirthday}
@@ -304,20 +289,14 @@ export default function PerfilScreen() {
           icon="lock-closed"
           text="La app pide la huella, cara o credencial de tu celular al abrirse y al volver después de más de 2 minutos fuera. Sin credencial del sistema, necesitás configurar una para entrar."
         />
-        {Platform.OS === "ios" ? (
-          <InfoRow
-            icon="information-circle"
-            text="Para probar Face ID, usá un development build o la app instalada de Crono: Expo Go en iOS no lo admite."
-          />
-        ) : null}
         <InfoRow
           icon="phone-portrait"
-          text="Tus datos se guardan en este celular (SQLite local) y Crono no los sube a ningún servidor. Lo que exportes o compartas sale del celular, y la copia de seguridad del sistema puede incluir los datos de la app."
+          text="Todo lo que guardás queda en tu celular. Crono no lo sube a internet. Lo que exportás o compartís sí sale del celular."
         />
         {remindersAvailable ? (
           <InfoRow
             icon="notifications"
-            text="Si autorizás las notificaciones, los recordatorios locales pueden avisarte sin internet y con la app cerrada. Igual dependen del permiso y de la configuración del celular: no uses Crono como único aviso para algo importante."
+            text="Si autorizás las notificaciones, Crono te avisa aunque no tengas internet y con la app cerrada. Igual dependen del permiso y de la configuración del celular."
           />
         ) : null}
         {/* Depende del build (Expo Go Android, web): un solo aviso, la causa va al log de arranque. */}
@@ -325,7 +304,7 @@ export default function PerfilScreen() {
           <InfoRow
             icon="warning"
             danger
-            text="Esta versión no programa recordatorios. Las anticipaciones se guardan como referencia."
+            text="Acá Crono no puede mandarte avisos. Lo que elijas en cada evento queda anotado."
           />
         ) : null}
       </View>
@@ -566,17 +545,6 @@ const makeStyles = (c: ThemeColors) =>
       paddingVertical: 12,
     },
     saveText: { color: "#fff", fontWeight: "600" },
-    statsRow: { flexDirection: "row", gap: 12, alignSelf: "stretch" },
-    statBox: {
-      flex: 1,
-      backgroundColor: c.surface,
-      borderRadius: 14,
-      padding: 16,
-      alignItems: "center",
-      gap: 2,
-    },
-    statNumber: { fontSize: 26, fontWeight: "700", color: c.primary },
-    statLabel: { fontSize: 13, color: c.textMuted },
     actionCard: {
       flexDirection: "row",
       alignItems: "center",

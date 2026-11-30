@@ -266,19 +266,19 @@ export function parseBackup(raw: string): ParseResult {
   try {
     data = JSON.parse(raw);
   } catch {
-    return { ok: false, error: 'El archivo no es un backup válido de Crono.' };
+    return { ok: false, error: 'Ese archivo no es una copia de seguridad de Crono.' };
   }
 
   if (!isRecord(data) || data.app !== 'crono') {
-    return { ok: false, error: 'El archivo no es un backup de Crono.' };
+    return { ok: false, error: 'Ese archivo no es una copia de seguridad de Crono.' };
   }
 
   const version = data.formatVersion;
   if (typeof version !== 'number' || !Number.isInteger(version) || version < MIN_SUPPORTED_FORMAT_VERSION) {
-    return { ok: false, error: 'El backup no declara una versión de formato válida.' };
+    return { ok: false, error: 'No se pudo leer esa copia de seguridad. Probá con otro archivo.' };
   }
   if (version > BACKUP_FORMAT_VERSION) {
-    return { ok: false, error: 'El backup viene de una versión más nueva de Crono. Actualizá la app.' };
+    return { ok: false, error: 'Esa copia de seguridad es de una versión más nueva de Crono. Actualizá la app y probá de nuevo.' };
   }
   // Lo que agregó v2 no se interpreta en un archivo v1 (ver CONTRATO DE VERSIONES).
   const v2 = version >= 2;
@@ -314,8 +314,8 @@ export function parseBackup(raw: string): ParseResult {
       ok: false,
       error:
         total > 0
-          ? `El backup no tiene datos válidos para restaurar (${total} elementos dañados).`
-          : 'El backup no tiene eventos ni notas para restaurar.',
+          ? 'La copia de seguridad está dañada y no se pudo recuperar nada.'
+          : 'La copia de seguridad está vacía: no tiene eventos ni notas para restaurar.',
     };
   }
 
@@ -527,7 +527,7 @@ export function describeRestore(summary: RestoreSummary): { title: string; messa
   if (summary.skippedTypes > 0) warnings.push(`${plural(summary.skippedTypes, 'tipo no se pudo restaurar', 'tipos no se pudieron restaurar')} porque falta su base.`);
   if (summary.keptLocalTypes > 0) warnings.push(`Se conservó la personalización que ya tenías en ${plural(summary.keptLocalTypes, 'tipo de fábrica', 'tipos de fábrica')}.`);
   if (summary.ownBirthdayKept) warnings.push('Solo un evento puede ser "mi cumpleaños": el del archivo que sobraba se agregó como un evento común.');
-  if (summary.sourceFormatVersion < BACKUP_FORMAT_VERSION) warnings.push('Es una copia de un formato anterior: no incluye vínculos de saludos ni personalización de tipos de fábrica.');
+  if (summary.sourceFormatVersion < BACKUP_FORMAT_VERSION) warnings.push('Es una copia de una versión anterior de Crono: no trae a quién saludaste en cada evento ni los cambios que hiciste a los tipos de fábrica.');
   if (summary.refreshFailed) warnings.push('Se guardó todo, pero no se pudo actualizar alguna pantalla: cerrá y volvé a abrir Crono.');
 
   return { title: warnings.length > 0 ? 'Listo, con avisos' : 'Listo', message: [...lines, ...warnings].join('\n') };

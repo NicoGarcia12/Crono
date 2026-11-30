@@ -32,10 +32,12 @@ export const TOUR_TARGETS = {
  * Límites reales de los avisos y de "los datos quedan en tu dispositivo", en dos oraciones.
  * Varía solo por `remindersAvailable` (depende del build, no de la plataforma): en web el
  * copy es el de mobile y la diferencia se loguea al arrancar (`_layout.tsx`), sin tocar la UI.
+ * Con recordatorios, anticipa que la pregunta por los avisos llega al guardar el primer
+ * evento (`offerRemindersAfterFirstEvent`), no en la bienvenida.
  */
 const noticeBody =
   (remindersAvailable
-    ? "Los avisos dependen del permiso y de la configuración del celular: no uses Crono como único recordatorio de algo importante. "
+    ? "Al guardar tu primer evento, Crono te va a preguntar si querés avisos; igual dependen de la configuración del celular, así que no lo uses como único recordatorio de algo importante. "
     : "Esta versión no programa avisos: no uses Crono como único recordatorio de algo importante. ") +
   "Tus datos quedan en este celular, salvo lo que exportes o compartas y lo que copie el backup del sistema.";
 

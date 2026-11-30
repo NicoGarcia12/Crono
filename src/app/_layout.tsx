@@ -33,8 +33,8 @@ import { useTheme } from "@/theme/use-theme";
  * Orden de arranque:
  *  1. Abrir/migrar SQLite y cargar datos a Redux (mientras, se ve el splash).
  *  2. Pedir desbloqueo con la huella/PIN del sistema (LockScreen).
- *  3. Si es el primer uso, pedir el nombre (NameSetup). Ahí, después de la
- *     bienvenida, se explica y se pide el permiso de avisos.
+ *  3. Si es el primer uso, pedir el nombre (NameSetup). El permiso de avisos
+ *     no se pide ahí: se ofrece al guardar el primer evento.
  *  4. Mostrar la app (tabs). La primera vez, Agenda muestra la tarjeta inicial
  *     del recorrido guiado ("Antes de empezar" + si se lo quiere ver).
  */

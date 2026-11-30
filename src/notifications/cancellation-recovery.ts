@@ -104,22 +104,52 @@ export function retryPendingReminderCancellations(cancelReminders: CancelReminde
 export async function requireReminderCleanup(cancelReminders: CancelReminders): Promise<void> {
   const result = await retryPendingReminderCancellations(cancelReminders);
   if (result.pendingIds.length > 0 || result.error || result.storageError) {
-    offerReminderCleanupRetry(cancelReminders, 'Antes de programar nuevos avisos', result);
-    throw new Error('Quedó limpieza de avisos pendiente. Usá Reintentar limpieza antes de volver a guardar.');
+    offerReminderCleanupRetry(cancelReminders, 'Antes de programar nuevos avisos', result, true);
+    // Este texto llega a la pantalla (p.ej. "No se pudo restaurar"), después del diálogo.
+    // Volver a intentar ya reintenta la limpieza; si sigue fallando, el diálogo reaparece con el botón.
+    throw new Error(
+      'Antes de seguir, Crono tiene que borrar algunos avisos que ya no corresponden. Volvé a intentarlo y, si vuelve a pasar, tocá «Reintentar limpieza».',
+    );
   }
 }
 
-export function offerReminderCleanupRetry(cancelReminders: CancelReminders, action: string, result: CancellationResult): void {
-  if (dialogInFlight || (!result.error && !result.storageError && result.pendingIds.length === 0)) return;
+/** Texto del diálogo: qué le puede pasar a la persona y qué hacer, sin IDs ni pasos internos. */
+function cleanupMessage(result: CancellationResult, blocking: boolean): string {
+  if (blocking) {
+    const message =
+      'Antes de seguir, Crono tiene que borrar algunos avisos que ya no corresponden. Tocá «Reintentar limpieza» y después volvé a intentarlo.';
+    return result.storageError ? `${message} No cierres la app mientras tanto.` : message;
+  }
+  // Sin storageError la lista quedó guardada: el próximo arranque (o el próximo guardado) la reintenta solo.
+  // Con storageError puede vivir sólo en memoria: cerrar la app la perdería.
+  return result.storageError
+    ? 'Puede que te llegue algún aviso que ya no corresponde. No cierres la app: tocá «Reintentar limpieza» para borrarlo.'
+    : 'Puede que te llegue algún aviso que ya no corresponde. Crono lo va a volver a intentar solo, o podés reintentar ahora.';
+}
+
+/**
+ * Ofrece reintentar la limpieza hasta que salga bien o la persona elija "Ahora no".
+ * `action` es contexto para la consola (qué paso falló); no se muestra.
+ * `blocking`: la limpieza pendiente frenó un guardado que la persona va a tener que repetir.
+ */
+export function offerReminderCleanupRetry(
+  cancelReminders: CancelReminders,
+  action: string,
+  result: CancellationResult,
+  blocking = false,
+): void {
+  if (!result.error && !result.storageError && result.pendingIds.length === 0) return;
+  // El detalle técnico (IDs, error del sistema o de SQLite) va a la consola, para quien desarrolla.
+  console.error(`Quedaron avisos por borrar (${action})`, {
+    pendingIds: result.pendingIds,
+    error: result.error,
+    storageError: result.storageError,
+  });
+  if (dialogInFlight) return;
   dialogInFlight = (async () => {
     let current = result;
     do {
-      const detail = current.storageError
-        ? 'No se pudo guardar la limpieza pendiente. No cierres la app antes de reintentar.'
-        : 'Los IDs quedaron registrados para reintentar ahora o al próximo inicio.';
-      const retry = await confirmAction('Limpieza de avisos pendiente',
-        `${action}: el sistema no pudo completar la cancelación. Pueden seguir apareciendo avisos anteriores o de una operación fallida. ${detail}`,
-        'Reintentar limpieza');
+      const retry = await confirmAction('Quedaron avisos por borrar', cleanupMessage(current, blocking), 'Reintentar limpieza');
       if (!retry) return;
       current = await retryPendingReminderCancellations(cancelReminders);
     } while (current.pendingIds.length > 0 || current.error || current.storageError);

@@ -990,7 +990,7 @@ for (const platform of platforms) {
       assert.equal(target.notifier.calls, calls, 'repetir restore no suma avisos mientras queda limpieza');
       const dialogs = target.load('@/components/confirm');
       const dialog = dialogs.currentDialog();
-      assert.equal(dialog.title, 'Limpieza de avisos pendiente');
+      assert.equal(dialog.title, 'Quedaron avisos por borrar');
       assert.ok(dialog.buttons.some((button) => button.label === 'Reintentar limpieza'));
       target.notifier.failCancelIds.clear();
       dialogs.resolveDialog(dialog.id, true);

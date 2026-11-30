@@ -388,7 +388,11 @@ function NotificationsRow() {
       try {
         await Linking.openSettings();
       } catch (error) {
-        showError("No se pudieron abrir los ajustes", error);
+        showError(
+          "No se pudieron abrir los ajustes",
+          error,
+          "Abrí los ajustes del celular, buscá Crono y permití sus notificaciones.",
+        );
       }
       return;
     }

@@ -51,7 +51,7 @@ export function PhotoPicker({ uri, onChange, accessibilityLabel, size = 72 }: Ph
     try {
       await action();
     } catch (error: unknown) {
-      showError(title, error);
+      showError(title, error, 'Tu foto quedó como estaba: volvé a intentarlo.');
     } finally {
       busy.current = false;
     }

@@ -478,7 +478,7 @@ test('reconciliación: rechazar cancelación conserva IDs pendientes y el reinte
     assert.ok(pending.includes('legacy-oct-1'));
     const dialogs = f.load('@/components/confirm');
     const dialog = dialogs.currentDialog();
-    assert.equal(dialog.title, 'Limpieza de avisos pendiente');
+    assert.equal(dialog.title, 'Quedaron avisos por borrar');
     assert.ok(dialog.buttons.some((button) => button.label === 'Reintentar limpieza'));
     const calls = f.native.state.scheduleCalls;
     f.native.clearFailures();
@@ -687,7 +687,7 @@ test('editar: el SO rechaza cancelar viejos; quedan registrados y el botón limp
     assert.equal(f.store.getState().events.items[0].title, 'Editado');
     assertNoOrphans(f, 'edición confirmada con limpieza pendiente');
     const dialog = f.load('@/components/confirm').currentDialog();
-    assert.equal(dialog.title, 'Limpieza de avisos pendiente');
+    assert.equal(dialog.title, 'Quedaron avisos por borrar');
     f.native.clearFailures();
     const calls = f.native.state.scheduleCalls;
     f.load('@/components/confirm').resolveDialog(dialog.id, true);

@@ -78,7 +78,13 @@ function restoreFailure(cause: unknown, cleanupPending: boolean): Error {
 export const restoreBackup = createAsyncThunk<RestoreSummary | null, void, { state: RootState }>(
   'backup/restore',
   async (_, { getState, dispatch, rejectWithValue }) => {
-    const raw = await pickTextFile();
+    let raw: string | null;
+    try {
+      raw = await pickTextFile();
+    } catch (error) {
+      // Todavía no se tocó nada: el error del selector/lectura va a la consola, no a la pantalla.
+      throw restoreFailure(error, false);
+    }
     if (raw === null) return null; // el usuario canceló
 
     const parsed = parseBackup(raw);

@@ -1,7 +1,7 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
 
-import { showError } from '@/components/confirm';
+import { notify } from '@/components/confirm';
 
 /**
  * Entorno de ejecución y capacidades disponibles.
@@ -100,10 +100,11 @@ export function logUnavailable(capability: RuntimeCapability): void {
 
 /**
  * Diferencia por acción del usuario (tocó un botón que acá no se puede cumplir):
- * consola + diálogo de error. El botón se mantiene igual en todos los entornos;
- * lo que cambia es la respuesta al tocarlo.
+ * consola + diálogo. El botón se mantiene igual en todos los entornos; lo que
+ * cambia es la respuesta al tocarlo. Es `notify` y no `showError` porque el
+ * texto ya está escrito para la persona: se muestra tal cual.
  */
 export function reportUnavailable(capability: RuntimeCapability, title: string): void {
   logUnavailable(capability);
-  showError(title, unavailableMessage(capability));
+  void notify(title, unavailableMessage(capability));
 }

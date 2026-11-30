@@ -232,6 +232,17 @@ describe('restoreBackup', () => {
     expect(mockRepo.applyBackupRestore).not.toHaveBeenCalled();
   });
 
+  it('si no se puede leer el archivo elegido, falla con un mensaje claro sin el error técnico', async () => {
+    mockPick.mockRejectedValue(new Error('FileSystem: EACCES permission denied, open content://x'));
+
+    const error = await makeStore().dispatch(restoreBackup()).unwrap().catch((e: unknown) => e);
+
+    expect(error).toMatchObject({
+      message: 'No se pudo restaurar la copia. No se cambió nada de tu agenda: podés volver a intentarlo.',
+    });
+    expect(JSON.stringify(error)).not.toMatch(/EACCES|FileSystem/);
+  });
+
   it('falla con un mensaje claro si el archivo no es un backup, sin tocar nada', async () => {
     mockPick.mockResolvedValue('cualquier cosa');
 
@@ -310,7 +321,7 @@ describe('restoreBackup', () => {
       message: expect.not.stringContaining('SQLite'),
     });
     expect(JSON.parse(pendingSettings.get(PENDING_CANCELLATIONS_KEY)!)).toEqual(['huerfano-1']);
-    expect(confirmAction).toHaveBeenCalledWith('Limpieza de avisos pendiente', expect.any(String), 'Reintentar limpieza');
+    expect(confirmAction).toHaveBeenCalledWith('Quedaron avisos por borrar', expect.any(String), 'Reintentar limpieza');
     // Repetir restore mientras el SO falla no suma otro juego.
     await expect(makeStore().dispatch(restoreBackup()).unwrap()).rejects.toMatchObject({
       message: expect.stringContaining('Reintentar limpieza'),

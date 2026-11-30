@@ -89,7 +89,7 @@ describe('reconcileReminders', () => {
     mockCancel.mockRejectedValueOnce(new Error('SO ocupado'));
     expect((await reconcileReminders()).status).toBe('incomplete');
     expect(JSON.parse(settings.get(PENDING_CANCELLATIONS_KEY)!)).toEqual(['viejo-1', 'viejo-2']);
-    expect(confirmAction).toHaveBeenCalledWith('Limpieza de avisos pendiente', expect.any(String), 'Reintentar limpieza');
+    expect(confirmAction).toHaveBeenCalledWith('Quedaron avisos por borrar', expect.any(String), 'Reintentar limpieza');
     mockRepo.findEventsWithReminders.mockResolvedValue([]); // marca por evento ya confirmada
     await expect(reconcileReminders()).resolves.toEqual({ status: 'migrated', migrated: 0, failed: [] });
     expect(mockSchedule).toHaveBeenCalledTimes(1);

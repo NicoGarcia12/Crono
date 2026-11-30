@@ -78,7 +78,8 @@ export default function TiposEventoScreen() {
     try {
       if (await task()) setEditing(null);
     } catch (error: unknown) {
-      showError('No se pudo guardar', error);
+      // El editor queda abierto: lo que se cargó no se pierde.
+      showError('No se pudo guardar', error, 'Lo que cargaste sigue acá: volvé a intentarlo.');
     }
   };
 

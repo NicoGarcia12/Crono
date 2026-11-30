@@ -53,7 +53,7 @@ export default function EditarEventoScreen() {
       await dispatch(removeEvent(event)).unwrap();
       router.back();
     } catch (error: unknown) {
-      showError('No se pudo eliminar', error);
+      showError('No se pudo eliminar', error, 'El evento sigue en tu agenda: volvé a intentarlo.');
     }
   };
 

@@ -17,8 +17,7 @@ import type { ThemeColors } from "@/theme/theme";
 import { useThemeColors } from "@/theme/use-theme";
 
 /** Un solo copy para todas las plataformas: la diferencia de web se loguea al arrancar, no en la UI. */
-const WELCOME_SUBTITLE =
-  "Tu agenda personal: eventos, cumpleaños, fechas especiales, citas médicas y notas, todo guardado en tu celular.";
+const WELCOME_SUBTITLE = "Tu agenda personal, guardada en tu celular.";
 
 /**
  * Bienvenida del primer uso: pide el nombre del usuario y lo guarda en SQLite.

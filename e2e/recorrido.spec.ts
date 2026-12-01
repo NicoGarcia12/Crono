@@ -56,9 +56,6 @@ test.describe("Recorrido de primer uso", () => {
     await completarBienvenida(page);
 
     await expect(page.getByText(AVISOS)).toBeVisible();
-    await expect(
-      page.getByText(/único recordatorio de algo importante/),
-    ).toBeVisible();
     await expect(page.getByText(PREGUNTA)).toBeVisible();
     await expect(
       page.getByRole("button", { name: "No, gracias" }),

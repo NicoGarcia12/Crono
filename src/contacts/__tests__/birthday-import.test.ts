@@ -54,6 +54,13 @@ describe('birthdayToIso', () => {
       hasYear: false,
     });
   });
+
+  it('trata year null (Android, cumpleaños --07-14) como sin año', () => {
+    expect(birthdayToIso({ day: 14, month: 7, year: null }, 2026)).toEqual({
+      date: '2026-07-14',
+      hasYear: false,
+    });
+  });
 });
 
 describe('toContactLike', () => {

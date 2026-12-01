@@ -45,7 +45,7 @@ export interface ContactLike {
   id?: string;
   name?: string;
   phoneNumbers?: { number?: string }[];
-  birthday?: { day?: number; month?: number; year?: number };
+  birthday?: { day?: number; month?: number; year?: number | null };
 }
 
 /** Lo que devuelve `Contact.getAllDetails` (API nueva de expo-contacts) para los campos que pedimos. */
@@ -53,7 +53,7 @@ export interface ContactDetailsLike {
   id: string;
   fullName?: string | null;
   phones?: { number?: string }[] | null;
-  birthday?: { day?: number; month?: number; year?: number } | null;
+  birthday?: { day?: number; month?: number; year?: number | null } | null;
   /** Android no tiene `birthday`: el cumpleaños viene acá con label 'birthday'. */
   dates?: { label?: string; date?: { day?: number; month?: number; year?: number } }[] | null;
 }
@@ -79,13 +79,13 @@ export function toContactLike(details: ContactDetailsLike): ContactLike {
  * diferencia de la API vieja (`getContactsAsync`), que lo devolvía 0-indexado.
  */
 export function birthdayToIso(
-  birthday: { day: number; month: number; year?: number },
+  birthday: { day: number; month: number; year?: number | null },
   fallbackYear: number,
 ): { date: string; hasYear: boolean } {
   const year = birthday.year ?? fallbackYear;
   const mm = String(birthday.month).padStart(2, '0');
   const dd = String(birthday.day).padStart(2, '0');
-  return { date: `${year}-${mm}-${dd}`, hasYear: birthday.year !== undefined };
+  return { date: `${year}-${mm}-${dd}`, hasYear: birthday.year != null };
 }
 
 /**

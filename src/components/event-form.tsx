@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BirthdayFields } from '@/components/birthday-fields';
-import { errorMessage } from '@/components/confirm';
 import { DateField, TimeField } from '@/components/date-time-field';
 import { PhotoPicker } from '@/components/photo-picker';
 import { RemindersField } from '@/components/reminders-field';
@@ -136,7 +135,9 @@ export function EventForm({ initial, submitLabel, onSubmit }: EventFormProps) {
         fieldValues: values,
       });
     } catch (error: unknown) {
-      setSubmitError(`No se pudo guardar: ${errorMessage(error)}`);
+      // La persona ve qué pasó y qué hacer; el error técnico queda en la consola.
+      console.error('No se pudo guardar el evento', error);
+      setSubmitError('No se pudo guardar el evento. Lo que cargaste sigue acá: volvé a intentarlo.');
     } finally {
       setSaving(false);
     }

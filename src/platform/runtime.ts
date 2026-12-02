@@ -62,19 +62,19 @@ const RULES: Readonly<Record<RuntimeCapability, CapabilityRule>> = {
   // Expo Go; sólo el push remoto requiere development build. Web no tiene el
   // scheduler nativo de expo-notifications.
   reminders: {
-    message: 'Esta versión no programa recordatorios.',
+    message: 'Acá Crono no puede mandarte avisos.',
     available: (info) => info.kind !== 'web' && !(info.kind === 'expo-go' && info.os === 'android'),
   },
   contacts: {
-    message: 'Importar contactos no está disponible en esta versión.',
+    message: 'Acá no se pueden cargar contactos.',
     available: notOnWeb,
   },
   photos: {
-    message: 'Elegir una foto no está disponible en esta versión.',
+    message: 'Acá no se puede elegir una foto.',
     available: notOnWeb,
   },
   localLock: {
-    message: 'El bloqueo local no está disponible en esta versión.',
+    message: 'Acá no se puede usar el bloqueo de Crono.',
     available: notOnWeb,
   },
 };

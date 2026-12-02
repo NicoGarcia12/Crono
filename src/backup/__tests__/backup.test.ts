@@ -213,14 +213,14 @@ describe('contrato de versiones', () => {
   it.each([3, 99])('rechaza la versión futura %s con un mensaje accionable', (formatVersion) => {
     expect(parseBackup(JSON.stringify({ app: 'crono', formatVersion, events: [evento1], notes: [] }))).toEqual({
       ok: false,
-      error: 'El backup viene de una versión más nueva de Crono. Actualizá la app.',
+      error: 'Esa copia de seguridad es de una versión más nueva de Crono. Actualizá la app y probá de nuevo.',
     });
   });
 
   it.each([0, -1, 1.5, '2', null])('rechaza una versión que no es un entero soportado: %j', (formatVersion) => {
     expect(parseBackup(JSON.stringify({ app: 'crono', formatVersion, events: [evento1], notes: [] }))).toEqual({
       ok: false,
-      error: 'El backup no declara una versión de formato válida.',
+      error: 'No se pudo leer esa copia de seguridad. Probá con otro archivo.',
     });
   });
 
@@ -312,11 +312,11 @@ describe('parseBackup', () => {
   });
 
   it('rechaza un archivo que no es JSON', () => {
-    expect(parseBackup('esto no es json')).toEqual({ ok: false, error: 'El archivo no es un backup válido de Crono.' });
+    expect(parseBackup('esto no es json')).toEqual({ ok: false, error: 'Ese archivo no es una copia de seguridad de Crono.' });
   });
 
   it('rechaza un JSON que no es un backup de Crono', () => {
-    expect(parseBackup(JSON.stringify({ hola: 'mundo' }))).toEqual({ ok: false, error: 'El archivo no es un backup de Crono.' });
+    expect(parseBackup(JSON.stringify({ hola: 'mundo' }))).toEqual({ ok: false, error: 'Ese archivo no es una copia de seguridad de Crono.' });
   });
 
   it('descarta los eventos corruptos, conserva los válidos y cuenta lo descartado', () => {
@@ -415,14 +415,14 @@ describe('parseBackup', () => {
   it('rechaza un backup vacío', () => {
     expect(parseBackup(JSON.stringify({ app: 'crono', formatVersion: 1, events: [], notes: [] }))).toEqual({
       ok: false,
-      error: 'El backup no tiene eventos ni notas para restaurar.',
+      error: 'La copia de seguridad está vacía: no tiene eventos ni notas para restaurar.',
     });
   });
 
   it('un backup con puros datos dañados lo dice en vez de parecer vacío', () => {
     const result = parseBackup(JSON.stringify({ app: 'crono', formatVersion: 2, events: [{ title: '' }], notes: [] }));
 
-    expect(result).toEqual({ ok: false, error: 'El backup no tiene datos válidos para restaurar (1 elementos dañados).' });
+    expect(result).toEqual({ ok: false, error: 'La copia de seguridad está dañada y no se pudo recuperar nada.' });
   });
 
   it('lee los saludos y las marcas de "ya lo saludé" de v2, y descarta los inválidos', () => {
@@ -552,7 +552,8 @@ describe('describeRestore', () => {
     expect(message).toContain('2 elementos dañados del archivo se descartaron.');
     expect(message).toContain('1 valor de campo no se pudo restaurar');
     expect(message).toContain('mi cumpleaños');
-    expect(message).toContain('formato anterior');
+    expect(message).toContain('versión anterior de Crono');
+    expect(message).not.toMatch(/formato|backup|SQLite/i);
     expect(message).toContain('cerrá y volvé a abrir Crono');
   });
 });

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, StyleSheet, Text, View } from "react-native";
 import { Provider } from "react-redux";
 
-import { confirmAction, errorMessage } from "@/components/confirm";
+import { confirmAction } from "@/components/confirm";
 import { DialogHost } from "@/components/dialog-host";
 import { LockScreen } from "@/components/lock-screen";
 import { NameSetup } from "@/components/name-setup";
@@ -76,10 +76,12 @@ function recoverReminders(): Promise<void> {
         }
         if (report.status === "incomplete") {
           problem =
-            "No se pudo completar la actualización o limpieza de avisos. Los anteriores pueden seguir apareciendo. Podés reintentar sin cerrar la app.";
+            "Algunos avisos no se pudieron poner al día y quizás te llegue alguno viejo. Podés reintentar ahora.";
         }
       } catch (error: unknown) {
-        problem = `No se pudieron recuperar los avisos: ${errorMessage(error)}`;
+        // El detalle técnico va a la consola; a la persona, un mensaje simple.
+        console.error("No se pudieron recuperar los avisos", error);
+        problem = "No se pudieron revisar tus avisos. Podés reintentar ahora.";
       }
       if (
         !problem ||
@@ -137,7 +139,11 @@ export default function RootLayout() {
     }
 
     bootstrap()
-      .catch((error: unknown) => setInitError(errorMessage(error)))
+      .catch((error: unknown) => {
+        // El detalle técnico va a la consola; en pantalla, qué puede hacer la persona.
+        console.error("No se pudo iniciar Crono", error);
+        setInitError("Cerrá la app y volvé a abrirla. Si sigue pasando, reiniciá el celular.");
+      })
       .finally(() => {
         setReady(true);
         SplashScreen.hideAsync();

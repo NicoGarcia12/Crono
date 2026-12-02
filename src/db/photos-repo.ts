@@ -44,7 +44,7 @@ export async function cleanupUnusedPhotos(): Promise<void> {
       }
     }
     if (failures.length > 0) {
-      throw new Error(`No se pudieron borrar ${failures.length} copias sin uso: ${failures.map(errorMessage).join('; ')}`);
+      throw new Error(`No se pudieron borrar ${failures.length} fotos sin usar: ${failures.map(errorMessage).join('; ')}`);
     }
   });
 }
@@ -54,9 +54,11 @@ export async function cleanupPhotosWithNotice(): Promise<void> {
   try {
     await cleanupUnusedPhotos();
   } catch (error: unknown) {
+    // El detalle (qué archivo y por qué) va a la consola; a la persona, que está todo bien.
+    console.error('No se pudieron borrar fotos sin usar', error);
     notify(
-      'Fotos sin usar pendientes de borrar',
-      `Tus datos y fotos guardados no se modificaron. ${errorMessage(error)}. Se reintentará al abrir la app o al guardar otra foto.`,
+      'Quedaron fotos por borrar',
+      'Tus datos y tus fotos están bien. Crono no pudo borrar algunas fotos que ya no usás y lo va a volver a intentar al abrir la app o al guardar otra foto.',
     );
   }
 }

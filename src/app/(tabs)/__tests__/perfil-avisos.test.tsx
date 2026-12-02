@@ -143,7 +143,7 @@ describe("<PerfilScreen /> fila Avisos: estado", () => {
     // Un solo texto, sea por build (Expo Go Android) o por web: la causa va al log, no a la UI.
     expect(
       screen.getByText(
-        "Esta versión no programa recordatorios. Las anticipaciones se guardan como referencia.",
+        "Acá Crono no puede mandarte avisos. Lo que elijas en cada evento queda anotado.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/navegador|Crono web|versión web/)).toBeNull();

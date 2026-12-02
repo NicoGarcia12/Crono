@@ -180,6 +180,9 @@ describe.each([
 
     await act(() => pending.reject(new Error('Disco ocupado')));
     expect(screen.getByRole('alert')).toBeVisible();
+    // Mensaje para la persona: sin el error técnico crudo.
+    expect(screen.getByRole('alert')).toHaveTextContent(/No se pudo guardar la nota\. Tu texto sigue acá/);
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/Disco ocupado/);
     expect(screen.getByPlaceholderText('Título')).toHaveDisplayValue(`  ${draft.title}  `);
     expect(screen.getByPlaceholderText('Escribí tu nota…')).toHaveDisplayValue(`  ${draft.content}  `);
     expect(screen.getByPlaceholderText('Título').props.editable).toBe(true);
@@ -238,6 +241,8 @@ it('borrar espera confirmación real; un fallo mantiene nota y borrador y permit
 
   await act(() => pending.reject(new Error('Disco ocupado')));
   expect(await screen.findByRole('button', { name: 'Entendido' })).toBeVisible();
+  expect(screen.getByText('La nota sigue guardada; volvé a tocar el botón de eliminar para reintentar.')).toBeVisible();
+  expect(screen.queryByText(/Disco ocupado/)).toBeNull();
   expect(store.getState().notes.items).toEqual([original]);
   expect(mockBack).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'Entendido' }));

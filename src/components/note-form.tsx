@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { errorMessage } from '@/components/confirm';
 import { DateField } from '@/components/date-time-field';
 import type { NewNote, Note } from '@/types';
 import type { ThemeColors } from '@/theme/theme';
@@ -44,7 +43,9 @@ export function NoteForm({ initial, initialDate = null, submitLabel, disabled = 
       await onSubmit({ title: title.trim(), content: content.trim(), date });
       // El caller navega al confirmar: mantenemos la traba hasta desmontar.
     } catch (error: unknown) {
-      setSubmitError(`No se pudo guardar: ${errorMessage(error)}. Tu texto sigue acá; volvé a tocar «${submitLabel}» para reintentar.`);
+      // La persona ve qué pasó y qué hacer; el error técnico queda en la consola.
+      console.error('No se pudo guardar la nota', error);
+      setSubmitError(`No se pudo guardar la nota. Tu texto sigue acá; volvé a tocar «${submitLabel}» para reintentar.`);
       submitting.current = false;
       setSaving(false);
     }

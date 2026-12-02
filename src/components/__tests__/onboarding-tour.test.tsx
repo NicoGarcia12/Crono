@@ -74,7 +74,7 @@ const PREGUNTA = "¿Querés un recorrido por la app?";
 const INDICADOR = /^\d+ de \d+$/;
 const AVISOS_TITULO = "Antes de empezar";
 /** Fragmento común a todas las variantes del texto de avisos (web / con o sin recordatorios). */
-const AVISOS_TEXTO = /único recordatorio de algo importante/;
+const AVISOS_TEXTO = /Todo lo que guardás queda en tu celular/;
 
 function Destino({ id }: { id: string }) {
   const target = useTourTarget(id);

@@ -38,8 +38,9 @@ const goToPorDia = async () => fireEvent.press(tab('Notas por día'));
 const search = async (text: string) => fireEvent.changeText(screen.getByPlaceholderText('Buscar en tus notas…'), text);
 const visibleTitles = (titles: string[]) =>
   titles.filter((t) => screen.queryByText(t) !== null);
-const monthChip = (name: string) =>
-  screen.getByLabelText(name, { exact: true });
+const pressTimes = async (name: string, times: number) => {
+  for (let i = 0; i < times; i++) await press(name);
+};
 
 describe('<NotasScreen />', () => {
   beforeEach(() => {
@@ -88,61 +89,69 @@ describe('<NotasScreen />', () => {
     await goToPorDia();
 
     expect(tab('Notas por día')).toBeSelected();
-    expect(screen.getByText('2026')).toBeVisible();
-    expect(monthChip('Diciembre')).toBeSelected();
-    expect(monthChip('Noviembre')).not.toBeSelected();
+    expect(screen.getByText('Diciembre 2026')).toBeVisible();
 
     const items = screen.getAllByText(/^(Pagar luz|Llevar la torta|Regalo viejo|Regalo nuevo|Turno médico|Lista del súper)$/);
     expect(items.map((n) => n.props.children)).toEqual(['Pagar luz', 'Regalo nuevo', 'Llevar la torta', 'Regalo viejo']);
     expect(within(screen.getByRole('button', { name: /Llevar la torta/ })).getByText('Para el jueves 3 de diciembre de 2026')).toBeVisible();
   });
 
-  it('muestra los 12 meses abreviados con su nombre completo como etiqueta', async () => {
+  it('muestra la barra mensual con flechas en lugar de la fila de año y los chips de mes', async () => {
     await renderWithStore(<NotasScreen />, { notes: NOTES });
     await goToPorDia();
 
-    const meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-    const abrev = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-    meses.forEach((m, i) => expect(within(monthChip(m)).getByText(abrev[i])).toBeVisible());
+    expect(screen.getByRole('button', { name: 'Mes anterior' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mes siguiente' })).toBeVisible();
+    expect(screen.getByText('Diciembre 2026')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Año anterior' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Año siguiente' })).toBeNull();
+    ['Enero', 'Marzo', 'Noviembre', 'Diciembre'].forEach((m) => expect(screen.queryByLabelText(m, { exact: true })).toBeNull());
+    expect(screen.queryByText('Dic')).toBeNull();
   });
 
-  it('cambia de mes con los chips', async () => {
+  it('"Mes anterior" retrocede un mes y muestra sus notas', async () => {
     await renderWithStore(<NotasScreen />, { notes: NOTES });
     await goToPorDia();
-    await fireEvent.press(monthChip('Noviembre'));
+    await press('Mes anterior');
 
-    expect(monthChip('Noviembre')).toBeSelected();
+    expect(screen.getByText('Noviembre 2026')).toBeVisible();
     expect(screen.getByText('Turno médico')).toBeVisible();
     expect(screen.queryByText('Llevar la torta')).toBeNull();
   });
 
-  it('cambia de año con los chevrons y elige un mes de otro año (marzo 2025)', async () => {
+  it('"Mes siguiente" desde diciembre 2026 cruza a enero 2027', async () => {
     await renderWithStore(<NotasScreen />, { notes: NOTES });
     await goToPorDia();
+    await press('Mes siguiente');
 
-    await press('Año anterior');
-    expect(screen.getByText('2025')).toBeVisible();
-    await fireEvent.press(monthChip('Marzo'));
+    expect(screen.getByText('Enero 2027')).toBeVisible();
+    expect(screen.getByText('Sin notas en enero de 2027')).toBeVisible();
+  });
+
+  it('"Mes anterior" desde enero 2026 cruza a diciembre 2025', async () => {
+    await renderWithStore(<NotasScreen />, { notes: NOTES });
+    await goToPorDia();
+    await pressTimes('Mes anterior', 11);
+    expect(screen.getByText('Enero 2026')).toBeVisible();
+
+    await press('Mes anterior');
+    expect(screen.getByText('Diciembre 2025')).toBeVisible();
+    expect(screen.getByText('Sin notas en diciembre de 2025')).toBeVisible();
+  });
+
+  it('llega a una nota de marzo 2025 navegando desde diciembre 2026', async () => {
+    await renderWithStore(<NotasScreen />, { notes: NOTES });
+    await goToPorDia();
+    await pressTimes('Mes anterior', 21);
+
+    expect(screen.getByText('Marzo 2025')).toBeVisible();
     expect(screen.getByText('Cumple de Ana')).toBeVisible();
     expect(screen.queryByText('Pagar luz')).toBeNull();
 
-    await press('Año siguiente');
-    expect(screen.getByText('2026')).toBeVisible();
+    await pressTimes('Mes siguiente', 12);
+    expect(screen.getByText('Marzo 2026')).toBeVisible();
     expect(screen.queryByText('Cumple de Ana')).toBeNull();
     expect(screen.getByText('Sin notas en marzo de 2026')).toBeVisible();
-  });
-
-  it('marca con "Tiene notas" los meses del año visible que tienen notas', async () => {
-    await renderWithStore(<NotasScreen />, { notes: NOTES });
-    await goToPorDia();
-
-    expect(monthChip('Diciembre').props.accessibilityHint).toBe('Tiene notas');
-    expect(monthChip('Noviembre').props.accessibilityHint).toBe('Tiene notas');
-    expect(monthChip('Marzo').props.accessibilityHint).toBeUndefined();
-
-    await press('Año anterior');
-    expect(monthChip('Marzo').props.accessibilityHint).toBe('Tiene notas');
-    expect(monthChip('Diciembre').props.accessibilityHint).toBeUndefined();
   });
 
   it('Por día vacío muestra "Sin notas en {mes} de {año}"', async () => {
@@ -195,8 +204,7 @@ describe('<NotasScreen />', () => {
   it('el FAB en Por día preselecciona el día 1 si el mes filtrado no es el actual', async () => {
     await renderWithStore(<NotasScreen />, { notes: NOTES });
     await goToPorDia();
-    await press('Año anterior');
-    await fireEvent.press(monthChip('Marzo'));
+    await pressTimes('Mes anterior', 21);
     await fireEvent.press(screen.getByLabelText('Agregar nota'));
 
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/nota/nueva', params: { fecha: '2025-03-01' } });
@@ -205,7 +213,7 @@ describe('<NotasScreen />', () => {
   it('cambiar de pestaña conserva la búsqueda y el mes elegido', async () => {
     await renderWithStore(<NotasScreen />, { notes: NOTES });
     await goToPorDia();
-    await fireEvent.press(monthChip('Noviembre'));
+    await press('Mes anterior');
     await search('turno');
 
     await fireEvent.press(tab('Notas generales'));
@@ -214,7 +222,7 @@ describe('<NotasScreen />', () => {
 
     await goToPorDia();
     expect(screen.getByDisplayValue('turno')).toBeVisible();
-    expect(monthChip('Noviembre')).toBeSelected();
+    expect(screen.getByText('Noviembre 2026')).toBeVisible();
     expect(screen.getByText('Turno médico')).toBeVisible();
   });
 });

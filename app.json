@@ -49,6 +49,29 @@
       "expo-sqlite",
       "@react-native-community/datetimepicker",
       [
+        "./plugins/with-android-picker-theme",
+        {
+          "light": {
+            "accent": "#168BFF",
+            "background": "#FFFFFF",
+            "text": "#101828",
+            "textSecondary": "#52647A",
+            "onAccent": "#FFFFFF",
+            "onAccentSecondary": "#D6E9FF",
+            "dial": "#EDF4FC"
+          },
+          "dark": {
+            "accent": "#168BFF",
+            "background": "#0C1428",
+            "text": "#F5F9FF",
+            "textSecondary": "#A9B8D0",
+            "onAccent": "#FFFFFF",
+            "onAccentSecondary": "#D6E9FF",
+            "dial": "#121E38"
+          }
+        }
+      ],
+      [
         "expo-local-authentication",
         {
           "faceIDPermission": "Crono usa Face ID para desbloquear tu agenda."

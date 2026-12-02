@@ -1,5 +1,5 @@
 import type { Note } from '@/types';
-import { defaultNoteDay, monthsWithNotes, notesInMonth } from '@/utils/note-months';
+import { defaultNoteDay, notesInMonth } from '@/utils/note-months';
 
 const nota = (id: number, date: string | null, updatedAt = '2026-01-01T00:00:00.000Z'): Note => ({
   id,
@@ -21,13 +21,6 @@ describe('notesInMonth', () => {
       nota(6, null),
     ];
     expect(notesInMonth(notes, { year: 2026, month: 11 }).map((n) => n.id)).toEqual([2, 3, 1]);
-  });
-});
-
-describe('monthsWithNotes', () => {
-  it('devuelve solo los meses del año pedido con notas de un día', () => {
-    const notes = [nota(1, '2026-01-10'), nota(2, '2026-12-31'), nota(3, '2025-03-01'), nota(4, null)];
-    expect([...monthsWithNotes(notes, 2026)].sort((a, b) => a - b)).toEqual([0, 11]);
   });
 });
 

@@ -30,6 +30,22 @@ describe('<ContactPickList />', () => {
     expect(screen.getByText('Ya cargado · lunes 11 de julio de 1988')).toBeTruthy();
   });
 
+  it('muestra la fecha completa del contacto con año y solo día y mes del que no tiene', async () => {
+    await renderWithStore(
+      <ContactPickList
+        candidates={[
+          ...candidates,
+          candidato({ key: 'c4', name: 'Dani', suggestedDate: '2026-07-14', suggestedHasYear: false }),
+        ]}
+        onContinue={jest.fn()}
+        onDelete={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Cumpleaños en tus contactos: miércoles 20 de diciembre de 1995')).toBeTruthy();
+    expect(screen.getByText('Cumpleaños en tus contactos: 14 de julio')).toBeTruthy();
+  });
+
   it('arranca sin nadie seleccionado', async () => {
     await renderWithStore(<ContactPickList candidates={candidates} onContinue={jest.fn()} onDelete={jest.fn()} />);
 

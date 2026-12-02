@@ -48,6 +48,7 @@ Funciona en **Android**, **iOS** y también en el **navegador** (con algunas lim
 
 ### Cumpleaños
 
+- En los tipos con **Edad**, la fecha se elige con **día y mes**. **Año de nacimiento** y **Edad** (la que cumple este año) son opcionales: al completar uno se calcula el otro y manda el último que tocaste. Si los dejás vacíos, se guarda sin año y no se muestra la edad. Lo mismo vale para el asistente de contactos y **Mi cumpleaños**.
 - **Importar cumpleaños desde los contactos** del celular: lista los contactos con teléfono de tu cuenta de Google (Android) o iCloud/Google (iOS), permite editar el nombre antes de guardar y marca los que ya están cargados.
 - Botón **Saludar por WhatsApp** en cumpleaños y aniversarios.
 - **Ideas de regalo** por persona.
@@ -57,7 +58,7 @@ Funciona en **Android**, **iOS** y también en el **navegador** (con algunas lim
 - Nombre y **foto de perfil** del usuario (se pide el nombre en el primer uso).
 - Botón **?** para volver a ver el recorrido guiado de la app.
 - **Avisos** (solo donde hay recordatorios): muestra si el permiso de notificaciones está activado, si todavía se puede pedir o si quedó bloqueado en los ajustes del sistema. Tocándola se activan los avisos: explica para qué sirven y pide el permiso, o abre los ajustes del celular si el sistema ya no deja preguntar. Se actualiza al volver a la pantalla o a la app.
-- **Mi cumpleaños**: muestra qué edad cumplís este año y la lista **¿Quién me saludó?**, que junta las personas de tu agenda y las que anotes a mano. Arranca limpia cada año sin borrar los anteriores.
+- **Mi cumpleaños**: se carga con día y mes, y opcionalmente el año o la edad; si tiene año muestra qué edad cumplís este año. También da acceso a la lista **¿Quién me saludó?**, que junta las personas de tu agenda y las que anotes a mano. Arranca limpia cada año sin borrar los anteriores.
 - **Modo oscuro**: automático (sigue al sistema), claro u oscuro.
 - **Copia de seguridad**: exporta desde SQLite el nombre de perfil, los eventos (con sus avisos, etiquetas y campos), las notas, los tipos propios y las personalizaciones de los tipos de fábrica, los saludos de todos los años y las marcas **¿Ya lo saludé?**. Al restaurar agrega lo que falta sin pisar los datos locales coincidentes. Las fotos y las ideas de regalo no viajan en el backup. El archivo es legible y no tiene contraseña: antes de exportar, la app avisa que cualquiera que lo tenga puede leerlo y pide confirmación.
 - Acceso al editor de **Tipos de evento**.

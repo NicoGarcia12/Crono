@@ -5,13 +5,15 @@ import {
   countdownLabel,
   dateToIso,
   dateToTime,
-  dateWithAgeThisYear,
   daysUntil,
+  formatDayMonth,
+  isLeapYear,
   formatLongDate,
   formatRelative,
   isUpcoming,
   nextOccurrence,
   toLocalDate,
+  withMonthDay,
   yearsSince,
   yearsToShow,
 } from '@/utils/dates';
@@ -190,22 +192,33 @@ describe('daysUntil / countdownLabel', () => {
   });
 });
 
-describe('ageThisYear / dateWithAgeThisYear', () => {
+describe('ageThisYear', () => {
   const from = new Date(2026, 6, 12);
 
   it('calcula los años que cumple en el año en curso (aunque el cumple no haya llegado)', () => {
     expect(ageThisYear('1996-12-20', from)).toBe(30); // todavía no cumplió, pero cumple 30 este año
     expect(ageThisYear('1996-01-05', from)).toBe(30); // ya cumplió: los mismos 30
   });
+});
 
-  it('escribir la edad fija el año de nacimiento y conserva día y mes', () => {
-    expect(dateWithAgeThisYear('2026-12-20', 30, from)).toBe('1996-12-20');
-    expect(dateWithAgeThisYear('1990-03-05', 1, from)).toBe('2025-03-05');
+describe('formatDayMonth / withMonthDay', () => {
+  it('muestra solo día y mes, sin año', () => {
+    expect(formatDayMonth('1996-08-10')).toBe('10 de agosto');
+    expect(formatDayMonth('02-29')).toBe('29 de febrero');
   });
 
-  it('edad y fecha son inversas una de la otra', () => {
-    const fecha = dateWithAgeThisYear('2026-08-01', 45, from);
-    expect(ageThisYear(fecha, from)).toBe(45);
+  it('cambia día y mes conservando el año', () => {
+    expect(withMonthDay('1996-08-10', '03-05')).toBe('1996-03-05');
+  });
+
+  it('si el año guardado no fue bisiesto, el 29/2 pasa al bisiesto anterior para no desbordar a marzo', () => {
+    expect(withMonthDay('2026-08-10', '02-29')).toBe('2024-02-29');
+    expect(withMonthDay('2028-08-10', '02-29')).toBe('2028-02-29');
+    expect(withMonthDay('1901-01-01', '02-29')).toBe('1896-02-29'); // 1900 no fue bisiesto
+  });
+
+  it('sabe qué años son bisiestos', () => {
+    expect([2024, 2000, 1900, 2026].map(isLeapYear)).toEqual([true, true, false, false]);
   });
 });
 

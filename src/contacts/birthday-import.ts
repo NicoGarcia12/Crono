@@ -45,7 +45,7 @@ export interface ContactLike {
   id?: string;
   name?: string;
   phoneNumbers?: { number?: string }[];
-  birthday?: { day?: number; month?: number; year?: number };
+  birthday?: { day?: number; month?: number; year?: number | null };
 }
 
 /** Lo que devuelve `Contact.getAllDetails` (API nueva de expo-contacts) para los campos que pedimos. */
@@ -53,7 +53,7 @@ export interface ContactDetailsLike {
   id: string;
   fullName?: string | null;
   phones?: { number?: string }[] | null;
-  birthday?: { day?: number; month?: number; year?: number } | null;
+  birthday?: { day?: number; month?: number; year?: number | null } | null;
   /** Android no tiene `birthday`: el cumpleaños viene acá con label 'birthday'. */
   dates?: { label?: string; date?: { day?: number; month?: number; year?: number } }[] | null;
 }
@@ -79,13 +79,13 @@ export function toContactLike(details: ContactDetailsLike): ContactLike {
  * diferencia de la API vieja (`getContactsAsync`), que lo devolvía 0-indexado.
  */
 export function birthdayToIso(
-  birthday: { day: number; month: number; year?: number },
+  birthday: { day: number; month: number; year?: number | null },
   fallbackYear: number,
 ): { date: string; hasYear: boolean } {
   const year = birthday.year ?? fallbackYear;
   const mm = String(birthday.month).padStart(2, '0');
   const dd = String(birthday.day).padStart(2, '0');
-  return { date: `${year}-${mm}-${dd}`, hasYear: birthday.year !== undefined };
+  return { date: `${year}-${mm}-${dd}`, hasYear: birthday.year != null };
 }
 
 /**
@@ -133,17 +133,18 @@ export function buildCandidates(
     .sort((a, b) => a.name.localeCompare(b.name, 'es'));
 }
 
-/**
- * Convierte un contacto + la fecha elegida en el evento que se guarda en la agenda.
- * Si se usa la fecha sugerida y el contacto no traía año, queda marcado como
- * "año desconocido" (el año de la fecha es solo de relleno).
- */
-export function candidateToEvent(
-  candidate: ContactCandidate,
-  date: string,
-  name: string = candidate.name,
-): NewEvent {
-  const yearUnknown = date === candidate.suggestedDate && !candidate.suggestedHasYear ? 1 : 0;
+/** Lo que se eligió en el asistente para un contacto: fecha, nombre y si se sabe el año. */
+export interface BirthdayChoice {
+  candidate: ContactCandidate;
+  /** 'YYYY-MM-DD'; si `yearUnknown` es 1, el año es solo de relleno. */
+  date: string;
+  /** Nombre con el que se guarda el evento; por defecto el del contacto, pero es editable. */
+  name: string;
+  yearUnknown: 0 | 1;
+}
+
+/** Convierte lo elegido para un contacto en el evento que se guarda en la agenda. */
+export function candidateToEvent({ candidate, date, name, yearUnknown }: BirthdayChoice): NewEvent {
   return {
     title: name,
     type: 'cumpleanos',

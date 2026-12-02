@@ -219,3 +219,44 @@ describe('migración de tipos componibles v11 a v12', () => {
     expect(database.applied()).toContain('PRAGMA user_version = 12');
   });
 });
+
+describe('migración v16 a v17 (Fecha especial)', () => {
+  beforeEach(() => {
+    jest.resetModules();
+    jest.clearAllMocks();
+  });
+
+  function v16Database(noteColumns: string[]) {
+    const applied: string[] = [];
+    const database: MigrationDatabaseDouble = {
+      getFirstAsync: jest.fn().mockResolvedValue({ user_version: 16 }),
+      getAllAsync: jest.fn(async (sql) => (sql === 'PRAGMA table_info(notes)' ? noteColumns.map((name) => ({ name })) : [])),
+      execAsync: jest.fn(async (sql) => {
+        applied.push(sql);
+      }),
+      withTransactionAsync: jest.fn(async (task) => task()),
+    };
+    mockOpenDatabaseAsync.mockResolvedValue(database as unknown as SQLiteDatabase);
+    return applied;
+  }
+
+  it('repara la base que corrió la vieja v16 del renombre y quedó sin notes.date', async () => {
+    const applied = v16Database(['id', 'title', 'content', 'created_at', 'updated_at']);
+    const { initDatabase }: typeof import('@/db/database') = require('@/db/database');
+    await initDatabase();
+
+    expect(applied).toContain('ALTER TABLE notes ADD COLUMN date TEXT');
+    expect(applied.join('\n')).not.toMatch(/UPDATE notes|DELETE FROM notes/);
+    expect(applied.indexOf('ALTER TABLE notes ADD COLUMN date TEXT')).toBeLessThan(applied.indexOf('PRAGMA user_version = 17'));
+  });
+
+  it('en la base de develop (v16 con notes.date) solo renombra y no vuelve a agregar la columna', async () => {
+    const applied = v16Database(['id', 'title', 'content', 'created_at', 'updated_at', 'date']);
+    const { initDatabase }: typeof import('@/db/database') = require('@/db/database');
+    await initDatabase();
+
+    expect(applied.join('\n')).not.toContain('ADD COLUMN date');
+    expect(applied.join('\n')).toContain("UPDATE event_types SET label = 'Fecha especial'");
+    expect(applied).toContain('PRAGMA user_version = 17');
+  });
+});

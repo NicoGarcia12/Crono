@@ -464,6 +464,8 @@ async function migrate(database: SQLite.SQLiteDatabase): Promise<void> {
     // la personalizó, se respeta. La clave interna 'aniversario' no cambia y
     // los eventos no se tocan.
     await database.withTransactionAsync(async () => {
+      // Builds previos de esta rama usaron v16 para el renombre y quedaron sin notes.date: se repara acá.
+      await addColumnIfMissing(database, 'notes', 'date', 'TEXT');
       await database.execAsync(`
         UPDATE event_types SET label = 'Fecha especial' WHERE key = 'aniversario' AND is_builtin = 1 AND label = 'Aniversario';
         UPDATE event_bases SET label = 'Fecha especial' WHERE key = 'aniversario' AND is_builtin = 1 AND label = 'Aniversario';

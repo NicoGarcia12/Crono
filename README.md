@@ -60,7 +60,7 @@ Funciona en **Android**, **iOS** y también en el **navegador** (con algunas lim
 - Botón **?** para volver a ver el recorrido guiado de la app.
 - **Avisos** (solo donde hay recordatorios): muestra si el permiso de notificaciones está activado, si todavía se puede pedir o si quedó bloqueado en los ajustes del sistema. Tocándola se activan los avisos: explica para qué sirven y pide el permiso, o abre los ajustes del celular si el sistema ya no deja preguntar. Se actualiza al volver a la pantalla o a la app.
 - **Mi cumpleaños**: se carga con día y mes, y opcionalmente el año o la edad; si tiene año muestra qué edad cumplís este año. También da acceso a la lista **¿Quién me saludó?**, que junta las personas de tu agenda y las que anotes a mano. Arranca limpia cada año sin borrar los anteriores.
-- **Modo oscuro**: automático (sigue al sistema), claro u oscuro.
+- **Modo oscuro**: automático (sigue al sistema), claro u oscuro. En Android/iOS la elección también aplica a los selectores nativos de fecha y hora.
 - **Copia de seguridad**: exporta desde SQLite el nombre de perfil, los eventos (con sus avisos, etiquetas y campos), las notas, los tipos propios y las personalizaciones de los tipos de fábrica, los saludos de todos los años y las marcas **¿Ya lo saludé?**. Al restaurar agrega lo que falta sin pisar los datos locales coincidentes. Las fotos y las ideas de regalo no viajan en el backup. El archivo es legible y no tiene contraseña: antes de exportar, la app avisa que cualquiera que lo tenga puede leerlo y pide confirmación.
 - Acceso al editor de **Tipos de evento**.
 
@@ -68,7 +68,7 @@ Funciona en **Android**, **iOS** y también en el **navegador** (con algunas lim
 
 - Pestaña **Notas** para apuntes rápidos, con crear, editar y borrar.
 - Una nota puede ser **general** o de **un día**: al crearla o editarla se elige un día de forma opcional (y se puede quitar). Las de un día muestran su fecha en la lista y aparecen en ese día del Calendario.
-- La pantalla tiene dos pestañas: **Generales** (notas sin día) y **Por día**, filtrada por mes y año (los meses con notas llevan un puntito). La búsqueda aplica sobre la pestaña activa y el **+** en Por día propone hoy o el día 1 del mes elegido.
+- La pantalla tiene dos pestañas: **Generales** (notas sin día) y **Por día**, filtrada por mes con la misma barra del Calendario (flechas **Mes anterior** / **Mes siguiente**, que cruzan de año). La búsqueda aplica sobre la pestaña activa y el **+** en Por día propone hoy o el día 1 del mes elegido.
 
 ### Seguridad y privacidad
 

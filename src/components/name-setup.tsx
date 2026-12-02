@@ -52,7 +52,7 @@ export function NameSetup() {
       // unwrap(): sin él, un thunk rechazado no lanza y el fallo pasaba en silencio.
       await dispatch(saveDisplayName(name)).unwrap();
     } catch (error) {
-      showError("No se pudo guardar tu nombre", error);
+      showError("No se pudo guardar tu nombre", error, "Tocá «Empezar» para volver a intentarlo.");
       // La pantalla sigue montada: se habilita "Empezar" para reintentar.
       setStarting(false);
     }

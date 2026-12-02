@@ -6,6 +6,7 @@ import { Platform } from "react-native";
 import PerfilScreen from "@/app/(tabs)/perfil";
 import { confirmAction, notify, showError } from "@/components/confirm";
 import { setSetting } from "@/db/settings-repo";
+import { ReminderCleanupDeclinedError } from "@/notifications/cancellation-recovery";
 import { reportUnavailable } from "@/platform/runtime";
 import { createTestStore, renderWithStore, type TestStore } from "@/test-utils";
 
@@ -270,6 +271,22 @@ describe("<PerfilScreen /> textos sin tecnicismos", () => {
     expect(mensaje).toBe(falla.message);
     expect(mensaje).not.toMatch(/SQLITE|Error al restaurar/i);
     expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it("si se eligió «Ahora no» en la limpieza de avisos, no encadena otro diálogo", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    mockRestore.mockRejectedValue(new ReminderCleanupDeclinedError());
+    await renderPerfil();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Restaurar desde un archivo" }));
+
+    await waitFor(() => expect(mockRestore).toHaveBeenCalled());
+    // El rechazo del thunk llega en otra vuelta del event loop: recién ahí se sabe que no hubo aviso.
+    const flushed = Promise.withResolvers<void>();
+    setTimeout(flushed.resolve, 0);
+    await flushed.promise;
+    expect(notify).not.toHaveBeenCalled();
     consoleError.mockRestore();
   });
 });

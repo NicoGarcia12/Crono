@@ -102,6 +102,20 @@ describe('offerRemindersAfterFirstEvent con la oferta pendiente y el permiso sin
     expect(message).not.toMatch(/permiso/i);
   });
 
+  it('si se cargaron varios cumpleaños juntos, habla en plural', async () => {
+    void offerRemindersAfterFirstEvent({ birthdays: 3 });
+
+    const message = (await esperarDialogo())?.message ?? '';
+    expect(message).toMatch(/^Crono puede avisarte antes de estos cumpleaños y de los próximos eventos, /);
+    expect(message).not.toMatch(/este evento/);
+  });
+
+  it('con un solo cumpleaños cargado, sigue hablando de "este evento"', async () => {
+    void offerRemindersAfterFirstEvent({ birthdays: 1 });
+
+    expect((await esperarDialogo())?.message).toMatch(/^Crono puede avisarte antes de este evento y de los próximos, /);
+  });
+
   it('no pide el permiso mientras el diálogo está abierto', async () => {
     void offerRemindersAfterFirstEvent();
     await esperarDialogo();

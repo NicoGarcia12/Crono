@@ -65,7 +65,9 @@ describe('<PhotoPicker />', () => {
 
     await fireEvent.press(screen.getByLabelText('Elegir foto del evento'));
 
-    await waitFor(() => expect(showError).toHaveBeenCalledWith('No se pudo elegir la foto', failure));
+    await waitFor(() =>
+      expect(showError).toHaveBeenCalledWith('No se pudo elegir la foto', failure, 'Tu foto quedó como estaba: volvé a intentarlo.'),
+    );
   });
 
   it('si el selector no está disponible (web), muestra el mismo botón y lo reporta sin abrir nada', async () => {

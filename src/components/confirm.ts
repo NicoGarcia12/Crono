@@ -93,8 +93,9 @@ export async function notify(title: string, message: string): Promise<void> {
 }
 
 /**
- * Texto legible de un error. Los thunks rechazados (`.unwrap()`) no tiran un
- * `Error` sino un objeto plano con `message`, así que se contemplan los dos.
+ * Texto de un error para la consola (no para la pantalla). Los thunks rechazados
+ * (`.unwrap()`) no tiran un `Error` sino un objeto plano con `message`, así que
+ * se contemplan los dos.
  */
 export function errorMessage(error: unknown): string {
   if (typeof error === 'string') return error;
@@ -104,9 +105,15 @@ export function errorMessage(error: unknown): string {
   return 'Ocurrió un error inesperado.';
 }
 
-/** Avisa que algo falló, igual en el celular y en web. */
-export function showError(title: string, error: unknown): void {
-  void notify(title, errorMessage(error));
+/**
+ * Avisa que algo falló sin esperarlo (base de datos, sistema), igual en el celular y en web.
+ * El error técnico NUNCA se muestra: va a la consola, que es para quien desarrolla.
+ * La persona ve `title` (qué pasó) y `message` (qué puede hacer). Si el texto ya
+ * está escrito para la persona (ej. "Acá no se puede elegir una foto."), usá `notify`.
+ */
+export function showError(title: string, error: unknown, message = 'Volvé a intentarlo.'): void {
+  console.error(title, error);
+  void notify(title, message);
 }
 
 /** "Afecta a 3 eventos: 3 ideas de regalo y 2 valores de «Obra social»." */

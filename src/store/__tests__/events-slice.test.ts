@@ -236,7 +236,7 @@ describe('editEvent', () => {
 
     expect(result).toMatchObject({ error: { message: 'SQLite sin espacio' } });
     expect(JSON.parse(settings.get(PENDING_CANCELLATIONS_KEY)!)).toEqual(['notif-3']);
-    expect(confirmAction).toHaveBeenCalledWith('Limpieza de avisos pendiente', expect.any(String), 'Reintentar limpieza');
+    expect(confirmAction).toHaveBeenCalledWith('Quedaron avisos por borrar', expect.any(String), 'Reintentar limpieza');
     await retryPendingReminderCancellations();
     expect(settings.get(PENDING_CANCELLATIONS_KEY)).toBe('[]');
     expect(mockSchedule).toHaveBeenCalledTimes(1);

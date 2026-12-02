@@ -3,10 +3,11 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
-import { confirmDestructive } from '@/components/confirm';
+import { confirmDestructive, showError } from '@/components/confirm';
 import { BirthdayWizard } from '@/components/birthday-wizard';
 import { ContactPickList } from '@/components/contact-pick-list';
 import { candidateToEvent, fetchContacts, type BirthdayChoice, type ContactCandidate } from '@/contacts/birthday-import';
+import { isReminderCleanupDeclined } from '@/notifications/cancellation-recovery';
 import { offerRemindersAfterFirstEvent } from '@/notifications/permission-prompt';
 import { logUnavailable, unavailableMessage } from '@/platform/runtime';
 import { store, useAppDispatch } from '@/store';
@@ -24,7 +25,7 @@ type ScreenState =
   | { status: 'loading' }
   | { status: 'denied' }
   | { status: 'unavailable' }
-  | { status: 'error'; message: string }
+  | { status: 'error' }
   | { status: 'empty' }
   | { status: 'list'; candidates: ContactCandidate[] }
   | { status: 'wizard'; candidates: ContactCandidate[]; selected: ContactCandidate[] };
@@ -53,11 +54,9 @@ export default function CargarCumpleanosScreen() {
     // resultado async de `load`, no de forma sincrónica en este cuerpo.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load().catch((error: unknown) => {
+      // El detalle técnico va a la consola; en pantalla, qué puede hacer la persona.
       console.error('No se pudieron leer los contactos', error);
-      setState({
-        status: 'error',
-        message: error instanceof Error ? error.message : String(error),
-      });
+      setState({ status: 'error' });
     });
   }, [load]);
 
@@ -85,7 +84,14 @@ export default function CargarCumpleanosScreen() {
       await dispatch(addContactBirthdays(entries.map(candidateToEvent))).unwrap();
       router.back();
       // Cargar cumpleaños desde contactos también cuenta como primer evento.
-      void offerRemindersAfterFirstEvent();
+      void offerRemindersAfterFirstEvent({ birthdays: entries.length });
+    } catch (error: unknown) {
+      // «Ahora no» en la limpieza de avisos: ese diálogo ya dijo que no se guarda nada.
+      if (isReminderCleanupDeclined(error)) return;
+      // El lote es todo-o-nada (una transacción; los avisos ya programados se
+      // cancelan), así que "ninguno" es cierto. El asistente queda en el último
+      // contacto para reintentar; sin este catch la falla pasaba en silencio.
+      showError('No se pudieron guardar los cumpleaños', error, 'No se guardó ninguno: volvé a intentarlo.');
     } finally {
       setSaving(false);
     }
@@ -122,7 +128,7 @@ export default function CargarCumpleanosScreen() {
       return (
         <Centered icon="warning">
           <Text style={styles.title}>No se pudieron leer los contactos</Text>
-          <Text style={styles.message}>{state.message}</Text>
+          <Text style={styles.message}>Volvé atrás y entrá de nuevo para reintentar.</Text>
         </Centered>
       );
     case 'empty':

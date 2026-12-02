@@ -101,21 +101,29 @@ describe('<NameSetup /> sin recordatorios disponibles (web / Expo Go Android)', 
 });
 
 /**
- * CRONO44 ronda 2: si guardar el nombre falla, la bienvenida avisa el error
- * y deja reintentar.
+ * CRONO44 ronda 2: si guardar el nombre falla, la bienvenida avisa en
+ * lenguaje simple (el error técnico va a la consola) y deja reintentar.
  */
 describe('<NameSetup /> si no se pudo guardar el nombre', () => {
+  const failure = new Error('SQLITE_FULL: disco lleno');
+  let consoleError: jest.SpyInstance;
+
   beforeEach(() => {
+    consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     // La oferta se anota primero; lo que falla es el primer guardado del nombre.
     mockSetSetting.mockImplementation(async (key) => {
-      if (key === 'displayName' && guardadosDelNombre().length === 1) throw new Error('Disco lleno');
+      if (key === 'displayName' && guardadosDelNombre().length === 1) throw failure;
     });
   });
+  afterEach(() => consoleError.mockRestore());
 
-  it('muestra el error', async () => {
+  it('avisa qué hacer sin mostrar el error técnico, que queda en la consola', async () => {
     await empezarComo('Nico');
 
-    expect(await screen.findByText(/Disco lleno/)).toBeTruthy();
+    expect(await screen.findByText('No se pudo guardar tu nombre')).toBeTruthy();
+    expect(screen.getByText('Tocá «Empezar» para volver a intentarlo.')).toBeTruthy();
+    expect(screen.queryByText(/SQLITE_FULL|disco lleno/)).toBeNull();
+    expect(consoleError).toHaveBeenCalledWith('No se pudo guardar tu nombre', expect.objectContaining({ message: failure.message }));
   });
 
   it('el reintento vuelve a guardar el nombre', async () => {

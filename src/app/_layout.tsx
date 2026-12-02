@@ -21,7 +21,7 @@ import { loadEvents } from "@/store/events-slice";
 import { loadFieldValues } from "@/store/field-values-slice";
 import { loadNotes } from "@/store/notes-slice";
 import { loadSettings } from "@/store/settings-slice";
-import { useTheme } from "@/theme/use-theme";
+import { useNativeColorScheme, useTheme } from "@/theme/use-theme";
 
 /**
  * Layout raíz de la app (Expo Router).
@@ -170,6 +170,7 @@ function Gates() {
   const handleUnlock = useCallback(() => setUnlocked(true), []);
   const displayName = useAppSelector((state) => state.settings.displayName);
   const { name: themeName, colors } = useTheme();
+  useNativeColorScheme();
 
   // Si la app pasa a segundo plano por más del período de gracia, se vuelve a
   // bloquear (como una app de banco). Ausencias breves —incluidos los diálogos

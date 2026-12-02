@@ -6,6 +6,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CalendarGrid } from '@/components/calendar-grid';
 import { EventCard } from '@/components/event-card';
 import { MonthBirthdaysList } from '@/components/month-birthdays-list';
+import { PeriodNav } from '@/components/period-nav';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { loadGreetingsSent, toggleGreetingSent } from '@/store/greetings-sent-slice';
 import { useCapabilityLookup } from '@/constants/use-event-types';
@@ -129,15 +130,13 @@ export default function CalendarioScreen(): JSX.Element {
       </View>
 
       {/* Navegación entre períodos */}
-      <View style={styles.navRow}>
-        <Pressable accessibilityLabel="Período anterior" hitSlop={10} onPress={() => move(-1)}>
-          <Ionicons name="chevron-back" size={22} color={colors.primary} />
-        </Pressable>
-        <Text style={styles.period}>{capitalize(periodLabel(anchor, mode))}</Text>
-        <Pressable accessibilityLabel="Período siguiente" hitSlop={10} onPress={() => move(1)}>
-          <Ionicons name="chevron-forward" size={22} color={colors.primary} />
-        </Pressable>
-      </View>
+      <PeriodNav
+        label={capitalize(periodLabel(anchor, mode))}
+        previousLabel="Período anterior"
+        nextLabel="Período siguiente"
+        onPrevious={() => move(-1)}
+        onNext={() => move(1)}
+      />
 
       <CalendarGrid
         weeks={weeks}
@@ -231,14 +230,6 @@ const makeStyles = (c: ThemeColors) =>
   modeTextActive: { color: '#fff', fontWeight: '600' },
   todayButton: { marginLeft: 'auto', paddingHorizontal: 12, paddingVertical: 5 },
   todayText: { fontSize: 13, color: c.primary, fontWeight: '600' },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingVertical: 8,
-  },
-  period: { fontSize: 16, fontWeight: '700', color: c.text },
   dayList: { flex: 1, marginTop: 12 },
   dayListContent: { paddingBottom: 24 },
   dayHeader: {

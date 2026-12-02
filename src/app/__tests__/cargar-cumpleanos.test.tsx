@@ -94,6 +94,7 @@ describe('<CargarCumpleanosScreen />', () => {
     await fireEvent.press(screen.getByText('Guardar y terminar'));
 
     await waitFor(() => expect(jest.mocked(offerRemindersAfterFirstEvent)).toHaveBeenCalledTimes(1));
+    expect(jest.mocked(offerRemindersAfterFirstEvent)).toHaveBeenCalledWith({ birthdays: 1 });
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
@@ -129,6 +130,46 @@ describe('<CargarCumpleanosScreen />', () => {
     await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
     expect(jest.mocked(addContactBirthdays)).toHaveBeenCalledTimes(2);
     consoleError.mockRestore();
+  });
+
+  /**
+   * Si quedaban avisos por borrar, el diálogo de limpieza ya le dijo a la persona
+   * que con «Ahora no» no se guarda nada: no se encadena otro aviso de error.
+   */
+  it('si se eligió «Ahora no» en la limpieza de avisos, no muestra otro diálogo y deja reintentar', async () => {
+    mockUnwrap.mockRejectedValueOnce({ name: 'ReminderCleanupDeclinedError', message: 'limpieza pendiente' });
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await render(
+      <>
+        <CargarCumpleanosScreen />
+        <DialogHost />
+      </>,
+    );
+    await fireEvent.press(await screen.findByLabelText('Contacto Ana'));
+    await fireEvent.press(screen.getByText('Cargar 1 cumpleaños'));
+    await fireEvent.press(screen.getByText('Guardar y terminar'));
+
+    await waitFor(() => expect(mockUnwrap).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Guardar y terminar')).toBeTruthy();
+    expect(currentDialog()).toBeNull();
+    expect(screen.queryByText('No se pudieron guardar los cumpleaños')).toBeNull();
+    expect(mockBack).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it('con varios cumpleaños, la oferta de avisos sabe cuántos se guardaron', async () => {
+    const beto: ContactCandidate = { ...ana, key: 'contact-beto', name: 'Beto', phone: null };
+    jest.mocked(fetchContacts).mockResolvedValue({ status: 'ok', candidates: [ana, beto] });
+    await render(<CargarCumpleanosScreen />);
+
+    await fireEvent.press(await screen.findByLabelText('Contacto Ana'));
+    await fireEvent.press(screen.getByLabelText('Contacto Beto'));
+    await fireEvent.press(screen.getByText('Cargar 2 cumpleaños'));
+    await fireEvent.press(screen.getByText('Guardar y siguiente'));
+    await fireEvent.press(await screen.findByText('Guardar y terminar'));
+
+    await waitFor(() => expect(jest.mocked(offerRemindersAfterFirstEvent)).toHaveBeenCalledWith({ birthdays: 2 }));
   });
 
   it('si leer los contactos falla, explica qué hacer sin mostrar el error técnico', async () => {

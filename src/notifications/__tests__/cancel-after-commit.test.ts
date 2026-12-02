@@ -8,6 +8,7 @@ import {
   requireReminderCleanup,
   retryPendingReminderCancellations,
 } from '@/notifications/cancel-after-commit';
+import { isReminderCleanupDeclined } from '@/notifications/cancellation-recovery';
 import { cancelReminders, scheduleEventReminders } from '@/notifications/notifications';
 import type { EventReminder } from '@/types';
 
@@ -138,21 +139,49 @@ it.each(['read', 'write'] as const)('recupera SQLite tras fallo de %s y persiste
   expect(settings.get(PENDING_CANCELLATIONS_KEY)).toBe('[]');
 });
 
-it('antes de guardar, si quedan avisos por borrar, frena y explica qué hacer sin jerga', async () => {
+it('antes de guardar, si quedan avisos por borrar, frena con un solo diálogo y sigue sola si la limpieza sale bien', async () => {
+  settings.set(PENDING_CANCELLATIONS_KEY, '["pendiente"]');
+  mockCancel.mockRejectedValueOnce(new Error('SO ocupado'));
+
+  let settled = false;
+  const blocked = requireReminderCleanup().finally(() => { settled = true; });
+
+  await waitFor(() => expect(currentDialog()).not.toBeNull());
+  const dialog = currentDialog()!;
+  expect(dialog.title).toBe('Quedaron avisos por borrar');
+  expect(dialog.message).toBe(
+    'Antes de seguir, Crono tiene que borrar algunos avisos que ya no corresponden. Tocá «Reintentar limpieza» y, si sale bien, Crono sigue solo. Con «Ahora no» no se guarda nada.',
+  );
+  expect(dialog.message).not.toMatch(JERGA);
+  expect(dialog.buttons).toContainEqual(expect.objectContaining({ label: 'Reintentar limpieza', value: true }));
+  // Mientras la persona no eligió, el guardado espera: no se encola otro aviso detrás.
+  expect(settled).toBe(false);
+
+  resolveDialog(dialog.id, true);
+  await expect(blocked).resolves.toBeUndefined();
+  expect(settings.get(PENDING_CANCELLATIONS_KEY)).toBe('[]');
+  expect(currentDialog()).toBeNull();
+});
+
+it('si la limpieza vuelve a fallar lo dice en el mismo diálogo, y «Ahora no» frena sin encadenar otro', async () => {
   settings.set(PENDING_CANCELLATIONS_KEY, '["pendiente"]');
   mockCancel.mockRejectedValue(new Error('SO ocupado'));
 
   const blocked = requireReminderCleanup();
+  await waitFor(() => expect(currentDialog()).not.toBeNull());
+  const first = currentDialog()!;
+  resolveDialog(first.id, true);
 
-  // El texto llega a la pantalla (p.ej. al restaurar una copia): tiene que ser claro y nombrar el botón.
-  await expect(blocked).rejects.toThrow(
-    'Antes de seguir, Crono tiene que borrar algunos avisos que ya no corresponden. Volvé a intentarlo y, si vuelve a pasar, tocá «Reintentar limpieza».',
+  await waitFor(() => expect(currentDialog()?.id ?? first.id).not.toBe(first.id));
+  const retry = currentDialog()!;
+  expect(retry.title).toBe('Quedaron avisos por borrar');
+  expect(retry.message).toBe(
+    'Todavía no se pudieron borrar los avisos que ya no corresponden. Tocá «Reintentar limpieza» para probar de nuevo. Con «Ahora no» no se guarda nada.',
   );
-  const dialog = currentDialog()!;
-  expect(dialog.title).toBe('Quedaron avisos por borrar');
-  expect(dialog.message).toBe(
-    'Antes de seguir, Crono tiene que borrar algunos avisos que ya no corresponden. Tocá «Reintentar limpieza» y después volvé a intentarlo.',
-  );
-  expect(dialog.message).not.toMatch(JERGA);
-  expect(dialog.buttons).toContainEqual(expect.objectContaining({ label: 'Reintentar limpieza', value: true }));
+  expect(retry.message).not.toMatch(JERGA);
+
+  resolveDialog(retry.id, false);
+  const error: unknown = await blocked.catch((cause: unknown) => cause);
+  expect(isReminderCleanupDeclined(error)).toBe(true);
+  expect(currentDialog()).toBeNull();
 });

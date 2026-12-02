@@ -73,13 +73,16 @@ export default function TiposEventoScreen() {
     return confirmDestructive('Se van a borrar datos', impactMessage(impact), 'Borrar y guardar');
   };
 
-  /** Guarda y cierra el editor; si falla, avisa y deja el editor abierto para reintentar. */
-  const save = async (task: () => Promise<boolean>) => {
+  /**
+   * Guarda y cierra el editor; si falla, avisa y deja el editor abierto para reintentar.
+   * `failureTitle` dice qué no se guardó (el tipo o la base).
+   */
+  const save = async (failureTitle: string, task: () => Promise<boolean>) => {
     try {
       if (await task()) setEditing(null);
     } catch (error: unknown) {
       // El editor queda abierto: lo que se cargó no se pierde.
-      showError('No se pudo guardar', error, 'Lo que cargaste sigue acá: volvé a intentarlo.');
+      showError(failureTitle, error, 'Lo que cargaste sigue acá: volvé a intentarlo.');
     }
   };
 
@@ -130,7 +133,7 @@ export default function TiposEventoScreen() {
     if (await confirmDestructive('Borrar tipo', `¿Borrar "${type.label}"? No se puede deshacer.`, 'Borrar')) {
       await dispatch(deleteTypeConfig(type.id))
         .unwrap()
-        .catch((error: unknown) => showError('No se pudo borrar', error));
+        .catch((error: unknown) => showError('No se pudo borrar el tipo', error));
     }
   };
 
@@ -138,7 +141,7 @@ export default function TiposEventoScreen() {
     const used = types.filter((t) => t.baseKey === base.key).length;
     if (used > 0) {
       notify(
-        'No se puede borrar',
+        'No se puede borrar la base',
         `Hay ${used} ${used === 1 ? 'tipo' : 'tipos'} con la base "${base.label}". Borralos (o mové sus eventos) primero.`,
       );
       return;
@@ -146,7 +149,7 @@ export default function TiposEventoScreen() {
     if (await confirmDestructive('Borrar base', `¿Borrar la base "${base.label}"? No se puede deshacer.`, 'Borrar')) {
       await dispatch(deleteBaseConfig(base.id))
         .unwrap()
-        .catch((error: unknown) => showError('No se pudo borrar', error));
+        .catch((error: unknown) => showError('No se pudo borrar la base', error));
     }
   };
 
@@ -167,7 +170,7 @@ export default function TiposEventoScreen() {
           <EventTypeForm
             key={type.id}
             initial={type}
-            onSubmit={(data) => void save(() => handleSaveType(type, data))}
+            onSubmit={(data) => void save('No se pudo guardar el tipo', () => handleSaveType(type, data))}
             onCancel={() => setEditing(null)}
           />
         ) : (
@@ -198,7 +201,10 @@ export default function TiposEventoScreen() {
         ),
       )}
       {isEditing('type', 'nuevo') ? (
-        <EventTypeForm onSubmit={(data) => void save(() => handleSaveType(null, data))} onCancel={() => setEditing(null)} />
+        <EventTypeForm
+          onSubmit={(data) => void save('No se pudo guardar el tipo', () => handleSaveType(null, data))}
+          onCancel={() => setEditing(null)}
+        />
       ) : (
         <Pressable
           style={styles.addButton}
@@ -219,7 +225,7 @@ export default function TiposEventoScreen() {
           <EventBaseForm
             key={base.id}
             initial={base}
-            onSubmit={(data) => void save(() => handleSaveBase(base, data))}
+            onSubmit={(data) => void save('No se pudo guardar la base', () => handleSaveBase(base, data))}
             onCancel={() => setEditing(null)}
           />
         ) : (
@@ -251,7 +257,10 @@ export default function TiposEventoScreen() {
         ),
       )}
       {isEditing('base', 'nuevo') ? (
-        <EventBaseForm onSubmit={(data) => void save(() => handleSaveBase(null, data))} onCancel={() => setEditing(null)} />
+        <EventBaseForm
+          onSubmit={(data) => void save('No se pudo guardar la base', () => handleSaveBase(null, data))}
+          onCancel={() => setEditing(null)}
+        />
       ) : (
         <Pressable
           style={styles.addButton}

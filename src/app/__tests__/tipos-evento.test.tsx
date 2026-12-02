@@ -78,11 +78,11 @@ describe('<TiposEventoScreen /> cuando algo falla', () => {
     await fireEvent.press(screen.getByLabelText('Crear tipo de evento'));
     await fireEvent.press(screen.getByText('Guardar tipo'));
 
-    expect(await screen.findByText('No se pudo guardar')).toBeTruthy();
+    expect(await screen.findByText('No se pudo guardar el tipo')).toBeTruthy();
     expect(screen.getByText('Lo que cargaste sigue acá: volvé a intentarlo.')).toBeTruthy();
     expect(screen.queryByText(TECNICO)).toBeNull();
     expect(consoleError).toHaveBeenCalledWith(
-      'No se pudo guardar',
+      'No se pudo guardar el tipo',
       expect.objectContaining({ message: expect.stringContaining('SQLITE_CONSTRAINT') }),
     );
     // El editor sigue abierto para reintentar.
@@ -95,9 +95,9 @@ describe('<TiposEventoScreen /> cuando algo falla', () => {
     await fireEvent.press(screen.getByLabelText('Borrar tipo Cumpleaños'));
     await fireEvent.press(screen.getByRole('button', { name: 'Borrar' }));
 
-    expect(await screen.findByText('No se pudo borrar')).toBeTruthy();
+    expect(await screen.findByText('No se pudo borrar el tipo')).toBeTruthy();
     expect(screen.getByText('Volvé a intentarlo.')).toBeTruthy();
     expect(screen.queryByText(TECNICO)).toBeNull();
-    expect(consoleError).toHaveBeenCalledWith('No se pudo borrar', expect.objectContaining({ message: expect.any(String) }));
+    expect(consoleError).toHaveBeenCalledWith('No se pudo borrar el tipo', expect.objectContaining({ message: expect.any(String) }));
   });
 });

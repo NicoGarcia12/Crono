@@ -7,6 +7,7 @@ import { confirmDestructive, showError } from '@/components/confirm';
 import { BirthdayWizard } from '@/components/birthday-wizard';
 import { ContactPickList } from '@/components/contact-pick-list';
 import { candidateToEvent, fetchContacts, type BirthdayChoice, type ContactCandidate } from '@/contacts/birthday-import';
+import { isReminderCleanupDeclined } from '@/notifications/cancellation-recovery';
 import { offerRemindersAfterFirstEvent } from '@/notifications/permission-prompt';
 import { logUnavailable, unavailableMessage } from '@/platform/runtime';
 import { store, useAppDispatch } from '@/store';
@@ -83,8 +84,10 @@ export default function CargarCumpleanosScreen() {
       await dispatch(addContactBirthdays(entries.map(candidateToEvent))).unwrap();
       router.back();
       // Cargar cumpleaños desde contactos también cuenta como primer evento.
-      void offerRemindersAfterFirstEvent();
+      void offerRemindersAfterFirstEvent({ birthdays: entries.length });
     } catch (error: unknown) {
+      // «Ahora no» en la limpieza de avisos: ese diálogo ya dijo que no se guarda nada.
+      if (isReminderCleanupDeclined(error)) return;
       // El lote es todo-o-nada (una transacción; los avisos ya programados se
       // cancelan), así que "ninguno" es cierto. El asistente queda en el último
       // contacto para reintentar; sin este catch la falla pasaba en silencio.

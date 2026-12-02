@@ -323,9 +323,9 @@ describe('restoreBackup', () => {
     });
     expect(JSON.parse(pendingSettings.get(PENDING_CANCELLATIONS_KEY)!)).toEqual(['huerfano-1']);
     expect(confirmAction).toHaveBeenCalledWith('Quedaron avisos por borrar', expect.any(String), 'Reintentar limpieza');
-    // Repetir restore mientras el SO falla no suma otro juego.
+    // Repetir restore mientras el SO falla no suma otro juego: frena antes de programar.
     await expect(makeStore().dispatch(restoreBackup()).unwrap()).rejects.toMatchObject({
-      message: expect.stringContaining('Reintentar limpieza'),
+      name: 'ReminderCleanupDeclinedError',
     });
     expect(mockSchedule).toHaveBeenCalledTimes(1);
     mockCancel.mockResolvedValue(undefined);

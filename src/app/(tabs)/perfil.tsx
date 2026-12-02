@@ -16,6 +16,7 @@ import { describeRestore } from "@/backup/backup";
 import { confirmAction, notify, showError } from "@/components/confirm";
 import { MyBirthdayCard } from "@/components/my-birthday-card";
 import { PhotoPicker } from "@/components/photo-picker";
+import { isReminderCleanupDeclined } from "@/notifications/cancellation-recovery";
 import {
   getNotificationPermissionState,
   remindersAvailable,
@@ -156,6 +157,8 @@ export default function PerfilScreen() {
       const { title, message } = describeRestore(summary);
       notify(title, message);
     } catch (error) {
+      // «Ahora no» en la limpieza de avisos: ese diálogo ya dijo que no se guarda nada.
+      if (isReminderCleanupDeclined(error)) return;
       // Un string es un rechazo de parseBackup (archivo inválido), ya escrito para la persona.
       if (typeof error === "string") {
         notify("No se pudo restaurar", error);

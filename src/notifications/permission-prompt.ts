@@ -28,6 +28,11 @@ const FIRST_EVENT_MESSAGE =
   'Crono puede avisarte antes de este evento y de los próximos, aunque la app esté cerrada y sin internet. ' +
   `${WHAT_HAPPENS_NEXT}; podés activarlos cuando quieras desde Perfil → Avisos.`;
 
+/** Se cargaron varios cumpleaños juntos desde contactos. */
+const FIRST_BIRTHDAYS_MESSAGE =
+  'Crono puede avisarte antes de estos cumpleaños y de los próximos eventos, aunque la app esté cerrada y sin internet. ' +
+  `${WHAT_HAPPENS_NEXT}; podés activarlos cuando quieras desde Perfil → Avisos.`;
+
 /** Desde Perfil → Avisos: ya está en el lugar donde se activan, no hace falta decirle dónde. */
 const PROFILE_MESSAGE =
   'Crono puede avisarte antes de un cumpleaños, una cita o lo que agendes, aunque la app esté cerrada y sin internet. ' +
@@ -88,7 +93,7 @@ export async function markRemindersOfferPending(): Promise<void> {
  * Los avisos del evento recién guardado no hace falta reprogramarlos al
  * conceder: `scheduleEventReminders` no depende del permiso (ver su comentario).
  */
-export async function offerRemindersAfterFirstEvent(): Promise<void> {
+export async function offerRemindersAfterFirstEvent({ birthdays = 1 }: { birthdays?: number } = {}): Promise<void> {
   if (!remindersAvailable) return;
   try {
     if ((await getSetting(REMINDERS_OFFER_KEY)) !== 'pending') return;
@@ -102,5 +107,5 @@ export async function offerRemindersAfterFirstEvent(): Promise<void> {
     console.warn('No se pudo revisar si corresponde ofrecer los avisos', error);
     return;
   }
-  await explainAndRequest(FIRST_EVENT_MESSAGE);
+  await explainAndRequest(birthdays > 1 ? FIRST_BIRTHDAYS_MESSAGE : FIRST_EVENT_MESSAGE);
 }

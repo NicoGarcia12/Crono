@@ -19,16 +19,6 @@ export function notesInMonth(notes: Note[], ym: YearMonth): Note[] {
     .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || b.updatedAt.localeCompare(a.updatedAt));
 }
 
-/** Meses (0-11) del año que tienen al menos una nota de un día. */
-export function monthsWithNotes(notes: Note[], year: number): Set<number> {
-  const prefix = `${year}-`;
-  const months = new Set<number>();
-  for (const n of notes) {
-    if (n.date?.startsWith(prefix)) months.add(Number(n.date.slice(5, 7)) - 1);
-  }
-  return months;
-}
-
 /** Día sugerido para una nota nueva del mes: hoy si cae en él, si no el día 1. */
 export function defaultNoteDay(ym: YearMonth, today: Date = new Date()): string {
   if (today.getFullYear() === ym.year && today.getMonth() === ym.month) return dateToIso(today);

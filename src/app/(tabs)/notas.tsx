@@ -3,11 +3,12 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { MonthYearFilter } from '@/components/month-year-filter';
+import { PeriodNav } from '@/components/period-nav';
 import { SearchField } from '@/components/search-field';
 import { useAppSelector } from '@/store';
-import { formatLongDate, MONTHS_ES } from '@/utils/dates';
-import { defaultNoteDay, monthsWithNotes, notesInMonth, type YearMonth } from '@/utils/note-months';
+import { periodLabel, shiftMonth } from '@/utils/calendar';
+import { capitalize, formatLongDate, MONTHS_ES } from '@/utils/dates';
+import { defaultNoteDay, notesInMonth } from '@/utils/note-months';
 import { filterNotes } from '@/utils/search';
 import type { ThemeColors } from '@/theme/theme';
 import { useThemeColors } from '@/theme/use-theme';
@@ -21,8 +22,8 @@ const TABS: readonly { key: NotesTab; label: string; a11y: string }[] = [
 
 /**
  * Pestaña de notas personales, en dos solapas: las generales (sin día),
- * ordenadas por última modificación, y las de un día, filtradas por mes y año
- * y ordenadas por día.
+ * ordenadas por última modificación, y las de un día, filtradas por mes
+ * (navegable con flechas, como el Calendario) y ordenadas por día.
  */
 export default function NotasScreen() {
   const colors = useThemeColors();
@@ -32,17 +33,14 @@ export default function NotasScreen() {
   const notes = useAppSelector((state) => state.notes.items);
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<NotesTab>('generales');
-  const [period, setPeriod] = useState<YearMonth>(() => {
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() };
-  });
+  const [anchor, setAnchor] = useState(() => new Date());
+  const period = useMemo(() => ({ year: anchor.getFullYear(), month: anchor.getMonth() }), [anchor]);
 
   const general = useMemo(
     () => notes.filter((n) => n.date == null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     [notes],
   );
   const daily = useMemo(() => notesInMonth(notes, period), [notes, period]);
-  const marked = useMemo(() => monthsWithNotes(notes, period.year), [notes, period.year]);
   const found = useMemo(
     () => filterNotes(tab === 'generales' ? general : daily, query),
     [tab, general, daily, query],
@@ -76,7 +74,15 @@ export default function NotasScreen() {
         ))}
       </View>
 
-      {tab === 'porDia' ? <MonthYearFilter value={period} onChange={setPeriod} marked={marked} /> : null}
+      {tab === 'porDia' ? (
+        <PeriodNav
+          label={capitalize(periodLabel(anchor, 'mes'))}
+          previousLabel="Mes anterior"
+          nextLabel="Mes siguiente"
+          onPrevious={() => setAnchor((current) => shiftMonth(current, -1))}
+          onNext={() => setAnchor((current) => shiftMonth(current, 1))}
+        />
+      ) : null}
 
       <SearchField
         value={query}

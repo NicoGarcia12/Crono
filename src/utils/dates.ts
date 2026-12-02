@@ -8,7 +8,7 @@ import type { Capability, EventItem } from '@/types';
  * Así se evitan problemas de zona horaria al persistir.
  */
 
-const MONTHS_ES = [
+export const MONTHS_ES = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
 ];

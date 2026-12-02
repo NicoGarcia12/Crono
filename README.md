@@ -67,6 +67,7 @@ Funciona en **Android**, **iOS** y también en el **navegador** (con algunas lim
 
 - Pestaña **Notas** para apuntes rápidos, con crear, editar y borrar.
 - Una nota puede ser **general** o de **un día**: al crearla o editarla se elige un día de forma opcional (y se puede quitar). Las de un día muestran su fecha en la lista y aparecen en ese día del Calendario.
+- La pantalla tiene dos pestañas: **Generales** (notas sin día) y **Por día**, filtrada por mes y año (los meses con notas llevan un puntito). La búsqueda aplica sobre la pestaña activa y el **+** en Por día propone hoy o el día 1 del mes elegido.
 
 ### Seguridad y privacidad
 

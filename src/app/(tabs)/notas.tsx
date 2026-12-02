@@ -3,17 +3,26 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { MonthYearFilter } from '@/components/month-year-filter';
 import { SearchField } from '@/components/search-field';
 import { useAppSelector } from '@/store';
-import { formatLongDate } from '@/utils/dates';
+import { formatLongDate, MONTHS_ES } from '@/utils/dates';
+import { defaultNoteDay, monthsWithNotes, notesInMonth, type YearMonth } from '@/utils/note-months';
 import { filterNotes } from '@/utils/search';
 import type { ThemeColors } from '@/theme/theme';
 import { useThemeColors } from '@/theme/use-theme';
 
+type NotesTab = 'generales' | 'porDia';
+
+const TABS: readonly { key: NotesTab; label: string; a11y: string }[] = [
+  { key: 'generales', label: 'Generales', a11y: 'Notas generales' },
+  { key: 'porDia', label: 'Por día', a11y: 'Notas por día' },
+];
+
 /**
- * Pestaña de notas personales, ordenadas por última modificación. Las notas
- * de un día llevan arriba ese día, destacado; las generales, solo cuándo se
- * modificaron por última vez.
+ * Pestaña de notas personales, en dos solapas: las generales (sin día),
+ * ordenadas por última modificación, y las de un día, filtradas por mes y año
+ * y ordenadas por día.
  */
 export default function NotasScreen() {
   const colors = useThemeColors();
@@ -22,11 +31,53 @@ export default function NotasScreen() {
   const router = useRouter();
   const notes = useAppSelector((state) => state.notes.items);
   const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<NotesTab>('generales');
+  const [period, setPeriod] = useState<YearMonth>(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
 
-  const found = useMemo(() => filterNotes(notes, query), [notes, query]);
+  const general = useMemo(
+    () => notes.filter((n) => n.date == null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    [notes],
+  );
+  const daily = useMemo(() => notesInMonth(notes, period), [notes, period]);
+  const marked = useMemo(() => monthsWithNotes(notes, period.year), [notes, period.year]);
+  const found = useMemo(
+    () => filterNotes(tab === 'generales' ? general : daily, query),
+    [tab, general, daily, query],
+  );
+
+  const addNote = () => {
+    if (tab === 'generales') router.push('/nota/nueva');
+    else router.push({ pathname: '/nota/nueva', params: { fecha: defaultNoteDay(period) } });
+  };
+
+  const emptyTitle = query
+    ? 'Sin resultados'
+    : tab === 'generales'
+      ? 'Sin notas generales'
+      : `Sin notas en ${MONTHS_ES[period.month]} de ${period.year}`;
 
   return (
     <View style={styles.container}>
+      <View style={styles.tabRow}>
+        {TABS.map(({ key, label, a11y }) => (
+          <Pressable
+            key={key}
+            style={[styles.tabChip, tab === key && styles.tabChipActive]}
+            accessibilityRole="tab"
+            accessibilityLabel={a11y}
+            accessibilityState={{ selected: tab === key }}
+            onPress={() => setTab(key)}
+          >
+            <Text style={[styles.tabText, tab === key && styles.tabTextActive]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {tab === 'porDia' ? <MonthYearFilter value={period} onChange={setPeriod} marked={marked} /> : null}
+
       <SearchField
         value={query}
         onChange={setQuery}
@@ -68,20 +119,16 @@ export default function NotasScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Ionicons name={query ? 'search' : 'document-text-outline'} size={56} color={colors.textSubtle} />
-            <Text style={styles.emptyTitle}>{query ? 'Sin resultados' : 'Sin notas todavía'}</Text>
+            <Text style={styles.emptyTitle}>{emptyTitle}</Text>
             <Text style={styles.emptyText}>
               {query
                 ? `Ninguna nota coincide con “${query}”.`
-                : 'Tocá el botón + para escribir tu primera nota.'}
+                : 'Tocá el botón + para escribir una nota.'}
             </Text>
           </View>
         }
       />
-      <Pressable
-        style={styles.fab}
-        accessibilityLabel="Agregar nota"
-        onPress={() => router.push('/nota/nueva')}
-      >
+      <Pressable style={styles.fab} accessibilityLabel="Agregar nota" onPress={addNote}>
         <Ionicons name="add" size={30} color="#fff" />
       </Pressable>
     </View>
@@ -92,6 +139,18 @@ const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
   container: { flex: 1, backgroundColor: c.background },
   listContent: { paddingVertical: 8, paddingBottom: 96 },
+  tabRow: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 16, paddingBottom: 6 },
+  tabChip: {
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    backgroundColor: c.surface,
+  },
+  tabChipActive: { backgroundColor: c.contrast, borderColor: c.contrast },
+  tabText: { fontSize: 13, color: c.textMuted },
+  tabTextActive: { color: '#fff', fontWeight: '600' },
   card: {
     backgroundColor: c.surface,
     borderRadius: 14,

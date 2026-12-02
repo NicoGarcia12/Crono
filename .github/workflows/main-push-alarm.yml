@@ -2,7 +2,7 @@
 #
 # Qué hace: en cada push a main/master busca el PR mergeado asociado al commit. Si no hay PR
 # (push directo) o el PR vino de una rama que no cumple el patrón permitido (misma regla que
-# pr-origin-check: ^release/, con `hotfix/*` siempre válido), abre un issue
+# pr-origin-check: __ALLOWED_ORIGIN_PATTERN__, con `hotfix/*` siempre válido), abre un issue
 # con el sha corto en el título para que quede la alarma. No revierte ni toca la rama.
 # Si ya hay un issue abierto con el mismo título, no crea otro.
 # Pensado para repos privados, donde la protección de GitHub es paga y no se puede bloquear el push.
@@ -30,7 +30,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           ACTOR: ${{ github.actor }}
           SERVER_URL: ${{ github.server_url }}
-          ALLOWED_ORIGIN_PATTERN: '^release/'
+          ALLOWED_ORIGIN_PATTERN: '__ALLOWED_ORIGIN_PATTERN__'
         run: |
           short_sha="${SHA:0:7}"
           commit_url="$SERVER_URL/$REPO/commit/$SHA"

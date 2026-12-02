@@ -20,7 +20,7 @@ let db: SQLite.SQLiteDatabase | null = null;
 let initPromise: Promise<void> | null = null;
 
 /** Versión actual del esquema. Al agregar tablas/columnas, subir el número y agregar una migración. */
-const DATABASE_VERSION = 15;
+const DATABASE_VERSION = 16;
 
 export function initDatabase(): Promise<void> {
   if (db) return Promise.resolve(); // ya inicializada
@@ -446,6 +446,17 @@ async function migrate(database: SQLite.SQLiteDatabase): Promise<void> {
     currentVersion = 15;
   }
 
+  if (currentVersion === 15) {
+    // v16: una nota puede pertenecer a un día ('YYYY-MM-DD'). La columna nace
+    // en NULL para todas las filas: las notas que ya existían quedan como
+    // generales, sin tocar ni perder ninguna.
+    await database.withTransactionAsync(async () => {
+      await addColumnIfMissing(database, 'notes', 'date', 'TEXT');
+      await database.execAsync('PRAGMA user_version = 16');
+    });
+    currentVersion = 16;
+  }
+
 }
 
 /**
@@ -463,7 +474,7 @@ function eventsWithoutCapability(capability: Capability): string {
   `;
 }
 
-type MigrationTable = 'events' | 'reminders' | 'event_types';
+type MigrationTable = 'events' | 'reminders' | 'event_types' | 'notes';
 
 async function hasColumn(
   database: SQLite.SQLiteDatabase,
@@ -482,7 +493,7 @@ function sqlEscape(value: string): string {
 async function addColumnIfMissing(
   database: SQLite.SQLiteDatabase,
   table: MigrationTable,
-  columnName: 'contact_id' | 'phone' | 'photo_uri' | 'year_unknown' | 'is_mine' | 'amount' | 'unit' | 'hidden',
+  columnName: 'contact_id' | 'phone' | 'photo_uri' | 'year_unknown' | 'is_mine' | 'amount' | 'unit' | 'hidden' | 'date',
   definition: 'TEXT' | 'INTEGER NOT NULL DEFAULT 0' | "TEXT NOT NULL DEFAULT 'minutos'",
 ): Promise<void> {
   // Inspección del esquema, no del mensaje de error del puente nativo. Permite

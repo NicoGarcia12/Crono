@@ -15,6 +15,11 @@ export const MONTHS_ES = [
 
 const WEEKDAYS_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
+/** ¿Tiene forma de día 'YYYY-MM-DD'? Para validar textos que vienen de afuera (archivos, URLs). */
+export function isIsoDay(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
 /** Convierte 'YYYY-MM-DD' (+ opcional 'HH:mm') a un Date en hora local. */
 export function toLocalDate(isoDate: string, time?: string | null): Date {
   const [year, month, day] = isoDate.split('-').map(Number);

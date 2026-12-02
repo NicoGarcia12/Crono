@@ -4,6 +4,37 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
+## [1.2.0] - 2026-12-02
+
+### Added
+
+- Año de nacimiento y edad opcionales que se calculan entre sí (#65)
+
+- Notas de un día específico, marcadas en el calendario (#66)
+
+- Preguntar por los avisos al guardar el primer evento (#67)
+
+
+### Changed
+
+- Textos del Perfil, copias de seguridad y errores en lenguaje natural (#68)
+
+- Placeholders más claros y "Aniversario" pasa a "Fecha especial" (#69)
+
+- Mensajes de error y de avisos pendientes en lenguaje natural (#70)
+
+
+### Fixed
+
+- Abrir Crono sin bloqueo cuando el celular no tiene uno (#64)
+
+- Notas por mes con flechas y selector de fecha y hora con el tema de la app (#71)
+
+
+### Removed
+
+- Mensaje precargado al saludar por WhatsApp (#63)
+
 ## [1.1.0] - 2026-11-17
 
 ### Added

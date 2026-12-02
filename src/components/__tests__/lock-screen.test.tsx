@@ -84,19 +84,40 @@ describe('<LockScreen />', () => {
     expect(screen.queryByText('Contenido privado')).toBeNull();
   });
 
-  it('sin credencial mantiene el acceso cerrado y permite reintentar después de configurarla', async () => {
-    mockLevel.mockResolvedValue(LocalAuthentication.SecurityLevel.NONE);
+  it('sin bloqueo en el celular abre directo, sin pantalla de bloqueo ni pedido de configurarlo', async () => {
+    const { promise, resolve: resolveLevel } =
+      Promise.withResolvers<LocalAuthentication.SecurityLevel>();
+    mockLevel.mockReturnValueOnce(promise);
     await renderWithStore(<ProtectedApp />);
 
-    await waitFor(() => expect(screen.getByText(/Configurá un PIN/)).toBeTruthy());
-    expect(mockAuthenticate).not.toHaveBeenCalled();
-    expect(screen.queryByText('Contenido privado')).toBeNull();
+    // Mientras se consulta la seguridad del celular no se muestra "bloqueada":
+    // así quien no tiene bloqueo no ve un parpadeo de la pantalla de bloqueo.
+    expect(screen.queryByText('Crono está bloqueada')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Desbloquear' })).toBeNull();
 
-    mockLevel.mockResolvedValue(LocalAuthentication.SecurityLevel.SECRET);
-    mockAuthenticate.mockResolvedValue({ success: true });
-    await fireEvent.press(screen.getByRole('button', { name: 'Desbloquear' }));
+    await act(async () => { resolveLevel(LocalAuthentication.SecurityLevel.NONE); });
 
     expect(screen.getByText('Contenido privado')).toBeTruthy();
+    expect(screen.queryByText(/Configurá/)).toBeNull();
+    expect(mockAuthenticate).not.toHaveBeenCalled();
+  });
+
+  it('si después se configura un bloqueo en el celular, empieza a pedirlo', async () => {
+    mockLevel.mockResolvedValue(LocalAuthentication.SecurityLevel.NONE);
+    const firstUnlock = jest.fn();
+    const first = await renderWithStore(<LockScreen onUnlock={firstUnlock} />);
+    await waitFor(() => expect(firstUnlock).toHaveBeenCalledTimes(1));
+    await first.unmount();
+
+    // Cada apertura/vuelta monta de nuevo el bloqueo y vuelve a consultar al SO.
+    mockLevel.mockResolvedValue(LocalAuthentication.SecurityLevel.SECRET);
+    const secondUnlock = jest.fn();
+    await renderWithStore(<LockScreen onUnlock={secondUnlock} />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Desbloquear' })).toBeEnabled());
+    expect(mockAuthenticate).toHaveBeenCalledTimes(1);
+    expect(secondUnlock).not.toHaveBeenCalled();
+    expect(screen.getByText('Crono está bloqueada')).toBeTruthy();
   });
 
   it.each(['capability', 'authentication'] as const)('no desbloquea si lanza la consulta %s', async (failure) => {

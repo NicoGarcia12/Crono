@@ -2,16 +2,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { DateField } from '@/components/date-time-field';
+import { BirthdayFields } from '@/components/birthday-fields';
 import type { ThemeColors } from '@/theme/theme';
 import { useThemeColors } from '@/theme/use-theme';
 import type { EventItem } from '@/types';
-import { ageThisYear, formatLongDate, todayIso } from '@/utils/dates';
+import { birthYearInputFrom, EMPTY_BIRTH_YEAR, resolveBirthday, type BirthYearInput } from '@/utils/birth-year';
+import { ageThisYear, formatDayMonth, formatLongDate, todayIso } from '@/utils/dates';
 
 /**
  * Tarjeta "Mi cumpleaños" del perfil: se carga una sola vez acá.
  * Al guardarlo, la app crea el evento en la agenda (marcado como propio), y
  * desde el detalle de ese evento se lleva la lista de quién me saludó.
+ * Día/mes, año y edad se cargan igual que en el formulario de eventos.
  */
 
 interface MyBirthdayCardProps {
@@ -21,7 +23,7 @@ interface MyBirthdayCardProps {
    * Puede ser sync o async: en pantalla real guarda en Redux + SQLite.
    * En tests usamos un jest.fn() sync, por eso aceptamos ambas formas.
    */
-  onSave: (isoDate: string) => void | Promise<void>;
+  onSave: (birthday: { date: string; yearUnknown: 0 | 1 }) => void | Promise<void>;
   onOpenGreetings: () => void;
 }
 
@@ -31,18 +33,25 @@ export function MyBirthdayCard({ event, onSave, onOpenGreetings }: MyBirthdayCar
 
   const [editing, setEditing] = useState(false);
   const [date, setDate] = useState(event?.date ?? todayIso());
+  const [birthYear, setBirthYear] = useState<BirthYearInput>(() =>
+    event ? birthYearInputFrom(event) : EMPTY_BIRTH_YEAR,
+  );
 
   // Si el padre persiste el cumpleaños y luego re-renderiza con el evento
-  // definitivo, sincronizamos la fecha local (ajuste en render, no en efecto:
-  // así el próximo "Editar" abre con el valor guardado y no uno viejo).
-  const [syncedDate, setSyncedDate] = useState(event?.date);
-  if (event?.date && event.date !== syncedDate) {
-    setSyncedDate(event.date);
+  // definitivo, sincronizamos fecha y año locales (ajuste en render, no en
+  // efecto: así el próximo "Editar" abre con lo guardado y no con algo viejo).
+  const [syncedEvent, setSyncedEvent] = useState(event);
+  if (event && (event.date !== syncedEvent?.date || event.yearUnknown !== syncedEvent?.yearUnknown)) {
+    setSyncedEvent(event);
     setDate(event.date);
+    setBirthYear(birthYearInputFrom(event));
   }
 
+  const birthday = resolveBirthday(date, birthYear);
+
   const save = async () => {
-    await onSave(date);
+    if (!birthday.ok) return;
+    await onSave({ date: birthday.date, yearUnknown: birthday.yearUnknown });
     setEditing(false);
   };
 
@@ -61,9 +70,11 @@ export function MyBirthdayCard({ event, onSave, onOpenGreetings }: MyBirthdayCar
         <View style={styles.headerBody}>
           <Text style={styles.title}>Mi cumpleaños</Text>
           <Text style={styles.subtitle}>
-            {event
-              ? `${formatLongDate(event.date)} · cumplís ${ageThisYear(event.date)} este año`
-              : 'Cargalo para poder anotar quién te saluda cada año'}
+            {!event
+              ? 'Cargalo para poder anotar quién te saluda cada año'
+              : event.yearUnknown === 1
+                ? formatDayMonth(event.date) // sin año no hay edad para mostrar
+                : `${formatLongDate(event.date)} · cumplís ${ageThisYear(event.date)} este año`}
           </Text>
         </View>
         {event && !editing ? (
@@ -75,8 +86,13 @@ export function MyBirthdayCard({ event, onSave, onOpenGreetings }: MyBirthdayCar
 
       {showForm ? (
         <View style={styles.form}>
-          <DateField value={date} onChange={setDate} />
-          <Pressable style={styles.saveButton} accessibilityLabel="Guardar mi cumpleaños" onPress={save}>
+          <BirthdayFields date={date} onDateChange={setDate} birthYear={birthYear} onBirthYearChange={setBirthYear} />
+          <Pressable
+            style={[styles.saveButton, !birthday.ok && styles.saveDisabled]}
+            disabled={!birthday.ok}
+            accessibilityLabel="Guardar mi cumpleaños"
+            onPress={save}
+          >
             <Text style={styles.saveText}>Guardar</Text>
           </Pressable>
         </View>
@@ -116,13 +132,15 @@ const makeStyles = (c: ThemeColors) =>
     headerBody: { flex: 1, gap: 2 },
     title: { fontSize: 15.5, fontWeight: '600', color: c.text },
     subtitle: { fontSize: 12.5, color: c.textMuted },
-    form: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    form: { gap: 10 },
     saveButton: {
       backgroundColor: c.primary,
       borderRadius: 12,
       paddingHorizontal: 16,
       paddingVertical: 12,
+      alignItems: 'center',
     },
+    saveDisabled: { opacity: 0.4 },
     saveText: { color: '#fff', fontWeight: '600' },
     greetingsButton: {
       flexDirection: 'row',

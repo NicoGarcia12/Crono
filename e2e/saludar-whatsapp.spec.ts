@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 
+import { cargarFechaDeCumple } from './cumpleanos';
 import { empezarSinRecorrido } from './primer-uso';
 
 /**
  * Un cumpleaños con teléfono ofrece saludar por WhatsApp desde su detalle,
- * con el link de wa.me y el saludo ya escrito.
+ * con el link de wa.me al chat (sin mensaje precargado).
  */
 test('el cumpleaños con teléfono ofrece saludar por WhatsApp', async ({ page }) => {
   await page.goto('/');
@@ -15,7 +16,7 @@ test('el cumpleaños con teléfono ofrece saludar por WhatsApp', async ({ page }
   await page.getByPlaceholder('Ej: Cumpleaños de mamá').fill('Ana Perez');
   await page.getByText('Cumpleaños', { exact: true }).last().click();
   await page.getByLabel('Teléfono').fill('+54 9 11 5555-0001');
-  await page.getByLabel('Fecha').fill('1995-12-20');
+  await cargarFechaDeCumple(page, { dia: 20, mes: 'diciembre', anio: 1995 });
   await page.getByText('Crear evento').click();
 
   // Abrimos su detalle: el botón está.
@@ -24,12 +25,12 @@ test('el cumpleaños con teléfono ofrece saludar por WhatsApp', async ({ page }
   await expect(boton).toBeVisible();
 
   // En web, Linking.openURL abre una pestaña nueva. wa.me redirige a
-  // api.whatsapp.com, así que verificamos el número y el saludo, no el dominio.
+  // api.whatsapp.com, así que verificamos el número, no el dominio.
   const [popup] = await Promise.all([page.waitForEvent('popup'), boton.click()]);
-  // WhatsApp codifica los espacios como '+' en su redirección.
-  const url = decodeURIComponent(popup.url()).replace(/\+/g, ' ');
+  const url = decodeURIComponent(popup.url());
   expect(url).toContain('5491155550001');
-  expect(url).toContain('Feliz cumple, Ana');
+  // Solo abre el chat: no hay saludo precargado.
+  expect(url).not.toContain('Feliz cumple');
 });
 
 test('un evento sin teléfono no muestra el botón', async ({ page }) => {

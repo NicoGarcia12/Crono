@@ -8,12 +8,17 @@ import type { Capability, EventItem } from '@/types';
  * Así se evitan problemas de zona horaria al persistir.
  */
 
-const MONTHS_ES = [
+export const MONTHS_ES = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
 ];
 
 const WEEKDAYS_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+/** ¿Tiene forma de día 'YYYY-MM-DD'? Para validar textos que vienen de afuera (archivos, URLs). */
+export function isIsoDay(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
 
 /** Convierte 'YYYY-MM-DD' (+ opcional 'HH:mm') a un Date en hora local. */
 export function toLocalDate(isoDate: string, time?: string | null): Date {
@@ -39,7 +44,7 @@ export function dateToTime(d: Date): string {
 }
 
 /** Indica si febrero tiene 29 días en el año indicado. */
-function isLeapYear(year: number): boolean {
+export function isLeapYear(year: number): boolean {
   return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
 }
 
@@ -91,6 +96,29 @@ export function isUpcoming(event: Pick<EventItem, 'date' | 'time' | 'yearly'>, f
 export function formatLongDate(isoDate: string): string {
   const d = toLocalDate(isoDate);
   return `${WEEKDAYS_ES[d.getDay()]} ${d.getDate()} de ${MONTHS_ES[d.getMonth()]} de ${d.getFullYear()}`;
+}
+
+/**
+ * Solo día y mes: '10 de agosto'. Acepta 'YYYY-MM-DD' o 'MM-DD'.
+ * Para cumpleaños, donde el año va aparte (y puede no saberse).
+ */
+export function formatDayMonth(value: string): string {
+  // Se lee el texto, no un Date: así un 29/2 nunca "salta" a marzo.
+  const [month, day] = value.split('-').slice(-2).map(Number);
+  return `${day} de ${MONTHS_ES[month - 1]}`;
+}
+
+/**
+ * Cambia día y mes ('MM-DD') de una fecha conservando su año. Si el año no fue
+ * bisiesto y se elige el 29/2, pasa al bisiesto anterior: ese año es solo de
+ * relleno hasta que se cargue el de nacimiento, y así la fecha no desborda a marzo.
+ */
+export function withMonthDay(isoDate: string, monthDay: string): string {
+  let year = Number(isoDate.slice(0, 4));
+  if (monthDay === '02-29') {
+    while (!isLeapYear(year)) year -= 1;
+  }
+  return `${year}-${monthDay}`;
 }
 
 /** Formatea la próxima ocurrencia de forma corta: 'Hoy', 'Mañana', '14 jul' o '14 jul 2027'. */
@@ -168,13 +196,4 @@ export function yearsToShow(
  */
 export function ageThisYear(originalIso: string, from: Date = new Date()): number {
   return from.getFullYear() - toLocalDate(originalIso).getFullYear();
-}
-
-/**
- * Inverso del anterior: si sé que cumple N este año, deduzco su año de
- * nacimiento y devuelvo la fecha con ese año (conservando día y mes).
- */
-export function dateWithAgeThisYear(isoDate: string, age: number, from: Date = new Date()): string {
-  const [, month, day] = isoDate.split('-');
-  return `${from.getFullYear() - age}-${month}-${day}`;
 }

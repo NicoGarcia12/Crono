@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { cargarFechaDeCumple } from './cumpleanos';
 import { empezarSinRecorrido } from './primer-uso';
 
 /**
@@ -10,24 +11,24 @@ test('carga mi cumpleaños desde el perfil y registra quién me saludó', async 
   await page.goto('/');
   await empezarSinRecorrido(page);
 
-  const crearCumple = async (nombre: string, fecha: string) => {
+  const crearCumple = async (nombre: string, fecha: Parameters<typeof cargarFechaDeCumple>[1]) => {
     await page.getByLabel('Agregar evento').click();
     await page.getByPlaceholder('Ej: Cumpleaños de mamá').fill(nombre);
     await page.getByText('Cumpleaños', { exact: true }).last().click();
-    await page.getByLabel('Fecha').fill(fecha);
+    await cargarFechaDeCumple(page, fecha);
     await page.getByText('Crear evento').click();
     await expect(page.getByText(nombre).first()).toBeVisible();
     // El modal tarda un instante en cerrarse: si tocamos antes, el click se pierde.
     await expect(page.getByText('Crear evento')).toHaveCount(0);
   };
 
-  await crearCumple('Ana Perez', '1995-12-20');
-  await crearCumple('Bruno Diaz', '1990-03-05');
+  await crearCumple('Ana Perez', { dia: 20, mes: 'diciembre', anio: 1995 });
+  await crearCumple('Bruno Diaz', { dia: 5, mes: 'marzo', anio: 1990 });
 
   // Mi cumpleaños: se carga en el Perfil.
   await page.getByText('Perfil').click();
   await expect(page.getByText('Cargalo para poder anotar quién te saluda cada año')).toBeVisible();
-  await page.getByLabel('Fecha').fill('1996-08-10');
+  await cargarFechaDeCumple(page, { dia: 10, mes: 'agosto', anio: 1996 });
   await page.getByLabel('Guardar mi cumpleaños').click();
 
   // Queda cargado con su fecha y su edad.

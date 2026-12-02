@@ -57,6 +57,7 @@ describe('recurrencia 29/2 en agenda, calendario y countdown', () => {
         <CalendarGrid
           weeks={weeks}
           eventsByDay={byDay}
+          notesByDay={new Map()}
           currentMonth={1}
           selectedIso={`${year}-02-${day}`}
           onSelect={jest.fn()}

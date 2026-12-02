@@ -11,16 +11,22 @@ import * as notesRepo from '@/db/notes-repo';
 import notesReducer from '@/store/notes-slice';
 import settingsReducer from '@/store/settings-slice';
 import type { Note } from '@/types';
+import { todayIso } from '@/utils/dates';
 
 const mockBack = jest.fn();
+// Parámetros de la ruta: /nota/[id] recibe el id; /nota/nueva puede recibir la fecha del calendario.
+let mockParams: Record<string, string> = {};
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: mockBack }),
-  useLocalSearchParams: () => ({ id: '7' }),
+  useLocalSearchParams: () => mockParams,
   Stack: {
     Screen: ({ options }: { options: { headerRight?: () => ReactNode } }) => options.headerRight?.() ?? null,
   },
 }));
+
+// El selector de fecha nativo no existe en Jest; el campo solo lo monta al tocarlo.
+jest.mock('@react-native-community/datetimepicker', () => 'DateTimePicker');
 
 // El glifo y su carga nativa no forman parte del contrato del botón accesible.
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
@@ -33,16 +39,18 @@ const original: Note = {
   id: 7,
   title: 'Compras',
   content: 'Leche',
+  date: null,
   createdAt: '2026-10-20T10:00:00.000Z',
   updatedAt: '2026-10-20T10:00:00.000Z',
 };
 const draft = { title: 'Pendientes', content: 'Llamar mañana' };
 const saved: Note = { ...original, ...draft, updatedAt: '2026-10-28T10:00:00.000Z' };
 
-async function renderScreen(editing: boolean) {
+async function renderScreen(editing: boolean, { notes = [original], params = {} as Record<string, string> } = {}) {
+  mockParams = editing ? { id: '7' } : params;
   const store = configureStore({
     reducer: { notes: notesReducer, settings: settingsReducer },
-    preloadedState: { notes: { items: editing ? [original] : [], status: 'ready' as const } },
+    preloadedState: { notes: { items: editing ? notes : [], status: 'ready' as const } },
   });
   await render(
     <Provider store={store}>
@@ -81,6 +89,51 @@ it('no guarda una nota sin título', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar nota' }));
   expect(notesRepo.insertNote).not.toHaveBeenCalled();
   expect(mockBack).not.toHaveBeenCalled();
+});
+
+describe('día de la nota', () => {
+  beforeEach(() => {
+    jest.mocked(notesRepo.insertNote).mockResolvedValue(saved);
+    jest.mocked(notesRepo.updateNote).mockResolvedValue(saved);
+  });
+
+  it('creada desde un día del calendario, la nota queda para ese día', async () => {
+    await renderScreen(false, { params: { fecha: '2026-12-03' } });
+    expect(screen.getByText('jueves 3 de diciembre de 2026')).toBeVisible();
+    await fillDraft();
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar nota' }));
+
+    expect(notesRepo.insertNote).toHaveBeenCalledWith({ ...draft, date: '2026-12-03' });
+  });
+
+  it('creada desde Notas es general, salvo que se elija un día', async () => {
+    await renderScreen(false);
+    expect(screen.getByText('Sin día: la nota queda en la lista general.')).toBeVisible();
+    await fireEvent.press(screen.getByRole('button', { name: 'Elegir un día' }));
+    // Arranca en hoy; tocando la fecha se abre el calendario del celular para cambiarla.
+    expect(screen.getByLabelText('Fecha')).toBeVisible();
+    await fillDraft();
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar nota' }));
+
+    expect(notesRepo.insertNote).toHaveBeenCalledWith({ ...draft, date: todayIso() });
+  });
+
+  it('ignora una fecha mal formada en la ruta y crea una nota general', async () => {
+    await renderScreen(false, { params: { fecha: 'mañana' } });
+    await fillDraft();
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar nota' }));
+
+    expect(notesRepo.insertNote).toHaveBeenCalledWith({ ...draft, date: null });
+  });
+
+  it('al editar una nota de un día se le puede quitar el día', async () => {
+    await renderScreen(true, { notes: [{ ...original, date: '2026-12-03' }] });
+    expect(screen.getByText('jueves 3 de diciembre de 2026')).toBeVisible();
+    await fireEvent.press(screen.getByRole('button', { name: 'Quitar el día' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(notesRepo.updateNote).toHaveBeenCalledWith(original.id, { title: 'Compras', content: 'Leche', date: null });
+  });
 });
 
 describe.each([
@@ -135,10 +188,10 @@ describe.each([
 
     await fireEvent.press(screen.getByRole('button', { name: label }));
     if (editing) {
-      expect(notesRepo.updateNote).toHaveBeenLastCalledWith(original.id, draft);
+      expect(notesRepo.updateNote).toHaveBeenLastCalledWith(original.id, { ...draft, date: null });
       expect(notesRepo.updateNote).toHaveBeenCalledTimes(2);
     } else {
-      expect(notesRepo.insertNote).toHaveBeenLastCalledWith(draft);
+      expect(notesRepo.insertNote).toHaveBeenLastCalledWith({ ...draft, date: null });
       expect(notesRepo.insertNote).toHaveBeenCalledTimes(2);
     }
     expect(store.getState().notes.items).toEqual([saved]);

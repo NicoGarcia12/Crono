@@ -311,8 +311,8 @@ async function addMissingFields(tx: EventExecutor, owner: FieldOwner, fields: re
 }
 
 async function restoreNotes(tx: EventExecutor, backup: BackupFile, counts: RestoreCounts): Promise<void> {
-  const existing = await tx.getAllAsync<{ id: number; title: string; content: string }>(
-    'SELECT id, title, content FROM notes ORDER BY id',
+  const existing = await tx.getAllAsync<{ id: number; title: string; content: string; date: string | null }>(
+    'SELECT id, title, content, date FROM notes ORDER BY id',
   );
   const matches = matchExisting(backup.notes, existing, noteKey, noteKey);
   const now = new Date().toISOString();
@@ -322,8 +322,8 @@ async function restoreNotes(tx: EventExecutor, backup: BackupFile, counts: Resto
       continue;
     }
     await tx.runAsync(
-      'INSERT INTO notes (title, content, created_at, updated_at) VALUES (?, ?, ?, ?)',
-      note.title, note.content, now, now,
+      'INSERT INTO notes (title, content, date, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      note.title, note.content, note.date, now, now,
     );
     counts.notes += 1;
   }

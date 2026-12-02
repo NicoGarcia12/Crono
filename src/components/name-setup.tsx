@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -10,8 +10,7 @@ import {
 } from "react-native";
 
 import { showError } from "@/components/confirm";
-import { remindersAvailable } from "@/notifications/notifications";
-import { explainAndRequestNotificationPermission } from "@/notifications/permission-prompt";
+import { markRemindersOfferPending } from "@/notifications/permission-prompt";
 import { useAppDispatch } from "@/store";
 import { saveDisplayName } from "@/store/settings-slice";
 import type { ThemeColors } from "@/theme/theme";
@@ -25,10 +24,9 @@ const WELCOME_SUBTITLE =
  * Bienvenida del primer uso: pide el nombre del usuario y lo guarda en SQLite.
  * Solo se muestra una vez (mientras displayName sea null).
  *
- * Si el entorno programa recordatorios, antes de guardar el nombre explica para
- * qué sirven los avisos y pide el permiso del sistema (CRONO44). El nombre se
- * guarda al final porque guardarlo desmonta esta pantalla y muestra la Agenda
- * con la tarjeta inicial del recorrido: así la tarjeta no aparece con un diálogo encima.
+ * Acá NO se pide el permiso de avisos: recién al guardar el primer evento la
+ * persona entiende para qué le sirven. La bienvenida solo deja anotada esa
+ * oferta (`markRemindersOfferPending`); la hace `offerRemindersAfterFirstEvent`.
  */
 export function NameSetup() {
   const colors = useThemeColors();
@@ -36,19 +34,20 @@ export function NameSetup() {
 
   const dispatch = useAppDispatch();
   const [name, setName] = useState("");
-  // Evita repetir el diálogo/permiso si se toca "Empezar" dos veces seguidas.
+  // Evita guardar dos veces si se toca "Empezar" dos veces seguidas.
   const [starting, setStarting] = useState(false);
-  // Si guardar el nombre falla, el reintento solo vuelve a guardar: el permiso ya se explicó y se pidió.
-  const permissionAsked = useRef(false);
 
   const canSave = name.trim().length > 0 && !starting;
 
   const start = async () => {
     if (!canSave) return;
     setStarting(true);
-    if (remindersAvailable && !permissionAsked.current) {
-      permissionAsked.current = true;
-      await explainAndRequestNotificationPermission();
+    try {
+      // Va antes del nombre: guardar el nombre desmonta esta pantalla.
+      await markRemindersOfferPending();
+    } catch (error) {
+      // No es motivo para frenar la bienvenida: los avisos se activan igual desde Perfil → Avisos.
+      console.warn("No se pudo anotar la oferta de avisos", error);
     }
     try {
       // unwrap(): sin él, un thunk rechazado no lanza y el fallo pasaba en silencio.

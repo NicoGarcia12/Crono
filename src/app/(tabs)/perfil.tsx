@@ -372,9 +372,9 @@ const PERMISSION_COPY: Record<
 
 /**
  * Fila "Avisos" (CRONO44): el permiso de notificaciones ya no se pide al abrir
- * la app, así que quien actualizó o lo negó necesita un lugar para activarlo.
- *  - Se puede pedir → el mismo diálogo explicativo de la bienvenida y el pedido.
- *  - Bloqueado (el SO ya no pregunta) → abre los ajustes del sistema.
+ * la app ni en la bienvenida (se ofrece al guardar el primer evento), así que
+ * quien actualizó, lo negó o todavía no cargó eventos necesita un lugar para activarlo.
+ *  - Se puede pedir → diálogo explicativo "Avisos de tus eventos" y el pedido.
  *  - Concedido → solo informa.
  *
  * 💡 Aprendizaje: el permiso puede cambiar fuera de Crono (en Ajustes), así que

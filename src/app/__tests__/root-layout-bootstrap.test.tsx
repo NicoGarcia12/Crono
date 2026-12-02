@@ -9,8 +9,8 @@ import { type RuntimeCapability, logUnavailable } from "@/platform/runtime";
 
 /**
  * Arranque de la app (CRONO44): el bootstrap crea el canal Android de avisos
- * pero ya NO pide el permiso de notificaciones (eso pasa después de la
- * bienvenida, en NameSetup). Todo lo que toca BD, SO o pantallas se mockea:
+ * pero ya NO pide el permiso de notificaciones (eso pasa al guardar el primer
+ * evento). Todo lo que toca BD, SO o pantallas se mockea:
  * acá solo importa qué funciones de notificaciones llama el arranque.
  */
 

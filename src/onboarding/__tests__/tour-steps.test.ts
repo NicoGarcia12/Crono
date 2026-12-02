@@ -4,6 +4,7 @@ import {
   TOUR_QUESTION,
   TOUR_TARGETS,
 } from "@/onboarding/tour-steps";
+import type * as TourStepsModule from "@/onboarding/tour-steps";
 
 /**
  * El recorrido de primer uso es corto a propósito: 4 pasos (buscador, +,
@@ -41,5 +42,35 @@ describe("AGENDA_TOUR_STEPS", () => {
     expect(TOUR_NOTICE.body).toMatch(/único recordatorio/);
     expect(TOUR_NOTICE.body).toMatch(/datos quedan/);
     expect(TOUR_QUESTION.body.length).toBeLessThanOrEqual(90);
+  });
+});
+
+/**
+ * El permiso de avisos se pide al guardar el primer evento (no en la
+ * bienvenida): la tarjeta inicial lo anticipa con palabras de todos los días.
+ * `remindersAvailable` se calcula al cargar el módulo, así que cada variante
+ * carga `tour-steps` de nuevo con su propio valor.
+ */
+describe("TOUR_NOTICE según haya recordatorios", () => {
+  function noticeCon(remindersAvailable: boolean): string {
+    let body = "";
+    jest.isolateModules(() => {
+      jest.doMock("@/notifications/notifications", () => ({ remindersAvailable }));
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const steps: typeof TourStepsModule = require("@/onboarding/tour-steps");
+      body = steps.TOUR_NOTICE.body;
+    });
+    return body;
+  }
+
+  it("con recordatorios anticipa que se pregunta al guardar el primer evento", () => {
+    const body = noticeCon(true);
+
+    expect(body).toMatch(/primer evento/);
+    expect(body).not.toMatch(/permiso/i);
+  });
+
+  it("sin recordatorios no promete ninguna pregunta", () => {
+    expect(noticeCon(false)).not.toMatch(/primer evento/);
   });
 });

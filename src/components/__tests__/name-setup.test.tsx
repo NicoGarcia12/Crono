@@ -4,22 +4,25 @@ import { currentDialog, resolveDialog } from '@/components/confirm';
 import { DialogHost } from '@/components/dialog-host';
 import { NameSetup } from '@/components/name-setup';
 import { setSetting } from '@/db/settings-repo';
+import { REMINDERS_OFFER_KEY } from '@/notifications/permission-prompt';
 import { renderWithStore } from '@/test-utils';
 
 /**
- * Permiso de notificaciones después de la bienvenida (CRONO44): al tocar
- * "Empezar", si el entorno programa recordatorios, primero se explica para
- * qué sirven los avisos (diálogo propio de Crono) y recién al cerrarlo se pide
- * el permiso del sistema. En web / Expo Go Android no hay diálogo ni pedido.
+ * Bienvenida del primer uso: solo pide el nombre. El permiso de avisos ya no
+ * se pide acá: la bienvenida deja la oferta pendiente y se pregunta al guardar
+ * el primer evento (ver `offerRemindersAfterFirstEvent`), cuando la persona
+ * ya entiende para qué le sirven.
  */
 
 let mockRemindersAvailable = true;
 const mockRequestPermission = jest.fn<Promise<boolean>, []>();
+const mockGetPermissionState = jest.fn<Promise<string>, []>();
 
 jest.mock('@/notifications/notifications', () => ({
   get remindersAvailable() {
     return mockRemindersAvailable;
   },
+  getNotificationPermissionState: () => mockGetPermissionState(),
   requestNotificationPermission: () => mockRequestPermission(),
 }));
 jest.mock('@/db/settings-repo');
@@ -37,10 +40,14 @@ async function empezarComo(nombre: string) {
   await fireEvent.press(screen.getByText('Empezar'));
 }
 
+/** Llamadas a `setSetting` que guardaron el nombre (también se guarda la oferta de avisos). */
+const guardadosDelNombre = () => mockSetSetting.mock.calls.filter(([key]) => key === 'displayName');
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockRemindersAvailable = true;
   mockRequestPermission.mockResolvedValue(true);
+  mockGetPermissionState.mockResolvedValue('askable');
   mockSetSetting.mockResolvedValue(undefined);
 });
 
@@ -53,42 +60,30 @@ function cerrarDialogos() {
 afterEach(cerrarDialogos);
 
 describe('<NameSetup /> con recordatorios disponibles', () => {
-  it('al tocar Empezar muestra el diálogo explicativo de los avisos', async () => {
+  it('al tocar Empezar guarda el nombre directamente', async () => {
     await empezarComo('Nico');
-
-    expect(await screen.findByRole('button', { name: 'Entendido' })).toBeTruthy();
-  });
-
-  it('no pide el permiso mientras el diálogo explicativo está abierto', async () => {
-    await empezarComo('Nico');
-    await screen.findByRole('button', { name: 'Entendido' });
-
-    expect(mockRequestPermission).not.toHaveBeenCalled();
-  });
-
-  it('pide el permiso del sistema al cerrar el diálogo', async () => {
-    await empezarComo('Nico');
-
-    await fireEvent.press(await screen.findByRole('button', { name: 'Entendido' }));
-
-    await waitFor(() => expect(mockRequestPermission).toHaveBeenCalledTimes(1));
-  });
-
-  it('guarda el nombre después de explicar y pedir el permiso', async () => {
-    await empezarComo('Nico');
-
-    await fireEvent.press(await screen.findByRole('button', { name: 'Entendido' }));
 
     await waitFor(() => expect(mockSetSetting).toHaveBeenCalledWith('displayName', 'Nico'));
   });
 
-  it('guarda el nombre aunque el permiso se niegue', async () => {
-    mockRequestPermission.mockResolvedValue(false);
+  it('no muestra el diálogo de avisos', async () => {
+    await empezarComo('Nico');
+    await waitFor(() => expect(mockSetSetting).toHaveBeenCalledWith('displayName', 'Nico'));
+
+    expect(screen.queryByText('Avisos de tus eventos')).toBeNull();
+  });
+
+  it('no pide el permiso de notificaciones', async () => {
+    await empezarComo('Nico');
+    await waitFor(() => expect(mockSetSetting).toHaveBeenCalledWith('displayName', 'Nico'));
+
+    expect([mockGetPermissionState.mock.calls.length, mockRequestPermission.mock.calls.length]).toEqual([0, 0]);
+  });
+
+  it('deja pendiente la oferta de avisos para el primer evento', async () => {
     await empezarComo('Nico');
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Entendido' }));
-
-    await waitFor(() => expect(mockSetSetting).toHaveBeenCalledWith('displayName', 'Nico'));
+    await waitFor(() => expect(mockSetSetting).toHaveBeenCalledWith(REMINDERS_OFFER_KEY, 'pending'));
   });
 });
 
@@ -97,68 +92,39 @@ describe('<NameSetup /> sin recordatorios disponibles (web / Expo Go Android)', 
     mockRemindersAvailable = false;
   });
 
-  it('guarda el nombre directamente', async () => {
-    await empezarComo('Nico');
-
-    await waitFor(() => expect(mockSetSetting).toHaveBeenCalledWith('displayName', 'Nico'));
-  });
-
-  it('no muestra el diálogo explicativo', async () => {
+  it('guarda el nombre sin dejar ninguna oferta de avisos', async () => {
     await empezarComo('Nico');
     await waitFor(() => expect(mockSetSetting).toHaveBeenCalledWith('displayName', 'Nico'));
 
-    expect(screen.queryByRole('button', { name: 'Entendido' })).toBeNull();
-  });
-
-  it('no pide el permiso de notificaciones', async () => {
-    await empezarComo('Nico');
-    await waitFor(() => expect(mockSetSetting).toHaveBeenCalledWith('displayName', 'Nico'));
-
-    expect(mockRequestPermission).not.toHaveBeenCalled();
+    expect(mockSetSetting).not.toHaveBeenCalledWith(REMINDERS_OFFER_KEY, expect.anything());
   });
 });
 
 /**
  * CRONO44 ronda 2: si guardar el nombre falla, la bienvenida avisa el error
- * y deja reintentar. El permiso ya se explicó y se pidió: el reintento solo
- * vuelve a guardar el nombre.
+ * y deja reintentar.
  */
 describe('<NameSetup /> si no se pudo guardar el nombre', () => {
   beforeEach(() => {
-    mockSetSetting.mockRejectedValueOnce(new Error('Disco lleno'));
+    // La oferta se anota primero; lo que falla es el primer guardado del nombre.
+    mockSetSetting.mockImplementation(async (key) => {
+      if (key === 'displayName' && guardadosDelNombre().length === 1) throw new Error('Disco lleno');
+    });
   });
 
   it('muestra el error', async () => {
     await empezarComo('Nico');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Entendido' }));
 
     expect(await screen.findByText(/Disco lleno/)).toBeTruthy();
   });
 
-  it('el reintento guarda el nombre sin repetir el diálogo explicativo', async () => {
+  it('el reintento vuelve a guardar el nombre', async () => {
     await empezarComo('Nico');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Entendido' }));
-    await waitFor(() => expect(mockSetSetting).toHaveBeenCalledTimes(1));
-    await act(async () => cerrarDialogos()); // cierra el aviso de error, si lo hay
+    await waitFor(() => expect(guardadosDelNombre()).toHaveLength(1));
+    await act(async () => cerrarDialogos()); // cierra el aviso de error
 
     await fireEvent.press(screen.getByText('Empezar'));
 
-    // Si volviera a mostrarse el diálogo explicativo, el guardado quedaría esperando "Entendido".
-    await waitFor(() => expect(mockSetSetting).toHaveBeenCalledTimes(2));
-    expect(mockSetSetting).toHaveBeenLastCalledWith('displayName', 'Nico');
-  });
-
-  it('el reintento no vuelve a pedir el permiso', async () => {
-    await empezarComo('Nico');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Entendido' }));
-    await waitFor(() => expect(mockSetSetting).toHaveBeenCalledTimes(1));
-    await act(async () => cerrarDialogos());
-
-    await fireEvent.press(screen.getByText('Empezar'));
-    // Si se repitiera el diálogo, se lo cierra para que un pedido posterior quede a la vista.
-    await act(async () => cerrarDialogos());
-    await waitFor(() => expect(mockSetSetting).toHaveBeenCalledTimes(2));
-
-    expect(mockRequestPermission).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(guardadosDelNombre()).toHaveLength(2));
   });
 });

@@ -7,6 +7,7 @@ import { confirmDestructive } from '@/components/confirm';
 import { BirthdayWizard } from '@/components/birthday-wizard';
 import { ContactPickList } from '@/components/contact-pick-list';
 import { candidateToEvent, fetchContacts, type BirthdayChoice, type ContactCandidate } from '@/contacts/birthday-import';
+import { offerRemindersAfterFirstEvent } from '@/notifications/permission-prompt';
 import { logUnavailable, unavailableMessage } from '@/platform/runtime';
 import { store, useAppDispatch } from '@/store';
 import { addContactBirthdays, removeEvent } from '@/store/events-slice';
@@ -83,6 +84,8 @@ export default function CargarCumpleanosScreen() {
       // avisos nativos; Redux se actualiza recién si SQLite hizo commit.
       await dispatch(addContactBirthdays(entries.map(candidateToEvent))).unwrap();
       router.back();
+      // Cargar cumpleaños desde contactos también cuenta como primer evento.
+      void offerRemindersAfterFirstEvent();
     } finally {
       setSaving(false);
     }

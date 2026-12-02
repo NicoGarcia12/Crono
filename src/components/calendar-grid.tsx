@@ -1,8 +1,9 @@
+import { Ionicons } from '@expo/vector-icons';
 import { type JSX, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { FALLBACK_EVENT_TYPE_META } from '@/constants/event-types';
 import { useEventTypesList } from '@/constants/use-event-types';
-import type { EventItem } from '@/types';
+import type { EventItem, Note } from '@/types';
 import { WEEKDAY_INITIALS } from '@/utils/calendar';
 import { dateToIso, todayIso } from '@/utils/dates';
 import type { ThemeColors } from '@/theme/theme';
@@ -16,6 +17,7 @@ const MONTHS_ES = [
 function dayAccessibilityLabel(
   day: Date,
   events: EventItem[],
+  noteCount: number,
   isSelected: boolean,
   typeLabel: (type: string) => string,
 ): string {
@@ -23,20 +25,24 @@ function dayAccessibilityLabel(
   const eventTypes = [...new Set(events.map((event) => typeLabel(event.type)))];
   const countLabel = `${eventCount} ${eventCount === 1 ? 'evento' : 'eventos'}`;
   const eventsLabel = eventCount === 0 ? 'sin eventos' : `${countLabel}: ${eventTypes.join(' y ')}`;
+  const notesLabel = noteCount === 0 ? '' : `, ${noteCount} ${noteCount === 1 ? 'nota' : 'notas'}`;
   const selectionLabel = isSelected ? ', seleccionado' : '';
 
-  return `Día ${day.getDate()} de ${MONTHS_ES[day.getMonth()]} de ${day.getFullYear()}, ${eventsLabel}${selectionLabel}`;
+  return `Día ${day.getDate()} de ${MONTHS_ES[day.getMonth()]} de ${day.getFullYear()}, ${eventsLabel}${notesLabel}${selectionLabel}`;
 }
 
 /**
  * Grilla del calendario (presentacional): recibe las semanas ya calculadas y
- * los eventos agrupados por día. Cada día muestra un puntito por cada TIPO de
- * evento que cae ahí, con su color.
+ * los eventos y notas agrupados por día. Cada día muestra un puntito por cada
+ * TIPO de evento que cae ahí, con su color, y un iconito de hoja en la esquina
+ * si tiene alguna nota: una forma distinta (no otro punto) para que no se
+ * confunda con un tipo de evento, sea del color que sea.
  */
 
 interface CalendarGridProps {
   weeks: Date[][];
   eventsByDay: Map<string, EventItem[]>;
+  notesByDay: Map<string, Note[]>;
   /** Mes que se está mirando (los días de otros meses se ven apagados). Null en vista semanal. */
   currentMonth: number | null;
   selectedIso: string;
@@ -46,6 +52,7 @@ interface CalendarGridProps {
 export function CalendarGrid({
   weeks,
   eventsByDay,
+  notesByDay,
   currentMonth,
   selectedIso,
   onSelect,
@@ -73,6 +80,7 @@ export function CalendarGrid({
           {week.map((day) => {
             const iso = dateToIso(day);
             const dayEvents = eventsByDay.get(iso) ?? [];
+            const noteCount = notesByDay.get(iso)?.length ?? 0;
             const isSelected = iso === selectedIso;
             const isToday = iso === today;
             const isOutside = currentMonth !== null && day.getMonth() !== currentMonth;
@@ -84,9 +92,9 @@ export function CalendarGrid({
               <Pressable
                 key={iso}
                 style={styles.day}
-                // El lector recibe la misma información que comunican los puntos de color.
+                // El lector recibe la misma información que comunican los puntos de color y la marca de nota.
                 accessibilityRole="button"
-                accessibilityLabel={dayAccessibilityLabel(day, dayEvents, isSelected, typeLabel)}
+                accessibilityLabel={dayAccessibilityLabel(day, dayEvents, noteCount, isSelected, typeLabel)}
                 accessibilityState={{ selected: isSelected }}
                 onPress={() => onSelect(iso)}
               >
@@ -100,6 +108,15 @@ export function CalendarGrid({
                   >
                     {day.getDate()}
                   </Text>
+                  {noteCount > 0 ? (
+                    <Ionicons
+                      testID={`marca-nota-${iso}`}
+                      name="document-text"
+                      size={12}
+                      color={colors.textMuted}
+                      style={styles.noteMark}
+                    />
+                  ) : null}
                 </View>
                 <View style={styles.dots}>
                   {types.map((type) => (
@@ -142,4 +159,6 @@ const makeStyles = (c: ThemeColors) =>
   dayOutside: { color: '#ccc' },
   dots: { flexDirection: 'row', gap: 2, height: 6 },
   dot: { width: 5, height: 5, borderRadius: 2.5 },
+  // Arriba a la derecha del número: no compite con los puntos de abajo.
+  noteMark: { position: 'absolute', top: -3, right: -7 },
 });

@@ -207,13 +207,15 @@ function seed(db, v) {
 }
 
 function assertPreserved(db, initialVersion) {
-  assert.equal(version(db), 15);
+  assert.equal(version(db), 17);
   assert.deepEqual(db.prepare('PRAGMA integrity_check').all().map((row) => row.integrity_check), ['ok']);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   if (initialVersion === 0) return;
   assert.deepEqual(db.prepare('SELECT id FROM events ORDER BY id').all().map((row) => row.id), [101, 102, 103, 104]);
   assert.equal(db.prepare("SELECT value FROM settings WHERE key = 'display_name'").get().value, 'Identidad existente');
   assert.equal(db.prepare('SELECT content FROM notes WHERE id = 301').get().content, "Texto con ñ y 'comillas'");
+  // v16: las notas que ya existían quedan generales (sin día).
+  assert.equal(db.prepare('SELECT date FROM notes WHERE id = 301').get().date, null);
   assert.equal(db.prepare('SELECT title FROM events WHERE id = 101').get().title, 'Ana cumpleaños');
   assert.equal(db.prepare('SELECT date FROM events WHERE id = 101').get().date, '2000-06-12');
   if (initialVersion >= 4) {
@@ -389,7 +391,7 @@ if (process.argv[2] === '--crash') {
     const db = new DatabaseSync(path.join(dir, 'web.db'));
     const trace = await migrate(db, {}, 'web');
     assert.equal(trace.some((sql) => sql.includes('journal_mode')), false);
-    assert.equal(trace.filter((sql) => sql === 'COMMIT').length, 15);
+    assert.equal(trace.filter((sql) => sql === 'COMMIT').length, 17);
     assertPreserved(db, 0);
     db.close();
   }));

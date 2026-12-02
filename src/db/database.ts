@@ -20,7 +20,7 @@ let db: SQLite.SQLiteDatabase | null = null;
 let initPromise: Promise<void> | null = null;
 
 /** Versión actual del esquema. Al agregar tablas/columnas, subir el número y agregar una migración. */
-const DATABASE_VERSION = 16;
+const DATABASE_VERSION = 17;
 
 export function initDatabase(): Promise<void> {
   if (db) return Promise.resolve(); // ya inicializada
@@ -447,7 +447,18 @@ async function migrate(database: SQLite.SQLiteDatabase): Promise<void> {
   }
 
   if (currentVersion === 15) {
-    // v16: el tipo y la base de fábrica "Aniversario" pasan a llamarse "Fecha
+    // v16: una nota puede pertenecer a un día ('YYYY-MM-DD'). La columna nace
+    // en NULL para todas las filas: las notas que ya existían quedan como
+    // generales, sin tocar ni perder ninguna.
+    await database.withTransactionAsync(async () => {
+      await addColumnIfMissing(database, 'notes', 'date', 'TEXT');
+      await database.execAsync('PRAGMA user_version = 16');
+    });
+    currentVersion = 16;
+  }
+
+  if (currentVersion === 16) {
+    // v17: el tipo y la base de fábrica "Aniversario" pasan a llamarse "Fecha
     // especial". La etiqueta está guardada en la DB (se sembró en v11/v12), así
     // que se actualiza solo si sigue con el nombre por defecto: si el usuario
     // la personalizó, se respeta. La clave interna 'aniversario' no cambia y
@@ -457,9 +468,9 @@ async function migrate(database: SQLite.SQLiteDatabase): Promise<void> {
         UPDATE event_types SET label = 'Fecha especial' WHERE key = 'aniversario' AND is_builtin = 1 AND label = 'Aniversario';
         UPDATE event_bases SET label = 'Fecha especial' WHERE key = 'aniversario' AND is_builtin = 1 AND label = 'Aniversario';
       `);
-      await database.execAsync('PRAGMA user_version = 16');
+      await database.execAsync('PRAGMA user_version = 17');
     });
-    currentVersion = 16;
+    currentVersion = 17;
   }
 
 }
@@ -479,7 +490,7 @@ function eventsWithoutCapability(capability: Capability): string {
   `;
 }
 
-type MigrationTable = 'events' | 'reminders' | 'event_types';
+type MigrationTable = 'events' | 'reminders' | 'event_types' | 'notes';
 
 async function hasColumn(
   database: SQLite.SQLiteDatabase,
@@ -498,7 +509,7 @@ function sqlEscape(value: string): string {
 async function addColumnIfMissing(
   database: SQLite.SQLiteDatabase,
   table: MigrationTable,
-  columnName: 'contact_id' | 'phone' | 'photo_uri' | 'year_unknown' | 'is_mine' | 'amount' | 'unit' | 'hidden',
+  columnName: 'contact_id' | 'phone' | 'photo_uri' | 'year_unknown' | 'is_mine' | 'amount' | 'unit' | 'hidden' | 'date',
   definition: 'TEXT' | 'INTEGER NOT NULL DEFAULT 0' | "TEXT NOT NULL DEFAULT 'minutos'",
 ): Promise<void> {
   // Inspección del esquema, no del mensaje de error del puente nativo. Permite

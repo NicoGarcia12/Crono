@@ -45,17 +45,62 @@ jobs:
         with:
           node-version: 24
 
+      # El changelog y el bump salen de los PRs mergeados a develop, no de los commits: así no
+      # dependen de cómo se mergeó (squash o merge commit) a develop ni a la rama default.
+      # Release anterior = el tag v* más nuevo (por fecha, alcanzable o no desde develop, igual que
+      # git-cliff). Lo publicado en ella es lo que contenía la rama release/<v> de su PR mergeado
+      # (refs/pull/<N>/head): un PR a develop es nuevo si su merge commit está en develop y no en
+      # esa rama. Sin ese PR (tag manual), cuenta el commit del tag y solo PRs mergeados después.
+      # Sin tags entran todos. Nunca entran los PRs desde release/* ni el back-merge de la default.
       - name: Calcular la próxima versión
         id: version
-        # git-cliff usa el token para leer datos de PRs (commit.remote.pr_number) vía la API de GitHub;
-        # en repos privados sin token no puede leerlos.
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
-          NEXT=$(git cliff --bumped-version)
-          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          LAST_TAG=$(git tag -l 'v[0-9]*' --sort=-creatordate | head -n1)
+          ANCHOR=""
+          SINCE=0
+          if [ -n "$LAST_TAG" ]; then
+            RELEASE_PR=$(gh pr list -R "$REPO" --state merged --base "$BASE_BRANCH" --head "release/${LAST_TAG#v}" --json number,mergedAt \
+              | jq -r 'sort_by(.mergedAt) | last | .number // empty')
+            if [ -n "$RELEASE_PR" ]; then
+              git fetch --no-tags --quiet origin "refs/pull/$RELEASE_PR/head"
+              ANCHOR=$(git rev-parse FETCH_HEAD)
+            else
+              ANCHOR=$(git rev-list -n1 "$LAST_TAG")
+              SINCE=$(git log -1 --format=%ct "$ANCHOR")
+            fi
+          fi
+          RELEASED=()
+          [ -z "$ANCHOR" ] || RELEASED=(--not "$ANCHOR")
+          git rev-list HEAD "${RELEASED[@]}" > "$RUNNER_TEMP/unreleased-shas"
+          # Una línea por PR, en orden de merge: su título (con !: si el cuerpo declara
+          # BREAKING CHANGE) y (#N) si el título no lo trae. git-cliff los agrupa con el cliff.toml.
+          gh pr list -R "$REPO" --state merged --base develop --limit 10000 --json number,title,body,headRefName,mergedAt,mergeCommit \
+            | jq -r --rawfile shas "$RUNNER_TEMP/unreleased-shas" --arg base "$BASE_BRANCH" --argjson since "$SINCE" '
+                ($shas | split("\n") | map(select(. != "") | {key: ., value: true}) | from_entries) as $unreleased
+                | map(select(
+                    $unreleased[.mergeCommit.oid // ""]
+                    and (.headRefName | startswith("release/") | not)
+                    and .headRefName != $base
+                    and (.mergedAt | fromdateiso8601) > $since))
+                | sort_by(.mergedAt, .number)[]
+                | .number as $n
+                | (.title | gsub("^\\s+|\\s+$"; "")) as $title
+                | (if (.body // "") | test("(^|\\n)BREAKING[ -]CHANGE:")
+                   then $title | sub("^(?<type>[A-Za-z]+(\\([^)]*\\))?)!?:"; "\(.type)!:")
+                   else $title end)
+                | if contains("(#\($n))") then . else "\(.) (#\($n))" end
+                | "--with-commit=\(.)"' > "$RUNNER_TEMP/release-cliff-args"
+          mapfile -t WITH < "$RUNNER_TEMP/release-cliff-args"
+          # HEAD..HEAD es un rango vacío: los únicos "commits" son los PRs. El contexto trae la
+          # versión calculada y solo los PRs que el cliff.toml no descarta.
+          CONTEXT='[]'
+          [ ${#WITH[@]} -eq 0 ] || CONTEXT=$(git cliff --offline --bump --context "${WITH[@]}" HEAD..HEAD)
+          NEXT=$(jq -r 'if [.[].commits[]] | length > 0 then .[0].version // empty else empty end' <<<"$CONTEXT")
           if [ -z "$NEXT" ] || [ "$NEXT" = "$LAST_TAG" ]; then
-            echo '::notice::No hay commits releasables nuevos.'
+            echo "::notice::No hay PRs releasables mergeados a develop desde ${LAST_TAG:-el inicio}."
             exit 0
           fi
           VERSION="${NEXT#v}"
@@ -66,25 +111,19 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       # Los outputs entran por env: nunca se interpolan como código de shell.
-      # GITHUB_REPO le dice a git-cliff qué repo consultar: release/<v> no tiene upstream y sin esto
-      # no detecta el remoto. El rango termina en el SHA de HEAD (develop) para que pida
-      # /commits?sha=<SHA>: con --unreleased consultaría la rama default y los PRs a develop
-      # saldrían sin (#N).
+      # git-cliff corre --offline sobre la lista de PRs del paso anterior: no consulta la API.
       - name: Preparar y pushear el release
         if: steps.version.outputs.version != ''
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPO: ${{ github.repository }}
           VERSION: ${{ steps.version.outputs.version }}
           NEXT: ${{ steps.version.outputs.next }}
         run: |
+          mapfile -t WITH < "$RUNNER_TEMP/release-cliff-args"
           git checkout -b "release/$VERSION"
-          HEAD_SHA=$(git rev-parse HEAD)
           if [ -f CHANGELOG.md ]; then
-            LAST_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || echo "")
-            git cliff --tag "$NEXT" --prepend CHANGELOG.md "${LAST_TAG:+$LAST_TAG..}$HEAD_SHA"
+            git cliff --offline --tag "$NEXT" "${WITH[@]}" --prepend CHANGELOG.md HEAD..HEAD
           else
-            git cliff --tag "$NEXT" --output CHANGELOG.md "$HEAD_SHA"
+            git cliff --offline --tag "$NEXT" "${WITH[@]}" --output CHANGELOG.md HEAD..HEAD
           fi
           if [ -f package.json ]; then
             # Si el repo define el script release:version, él es dueño de la versión (por ejemplo,
@@ -112,6 +151,6 @@ jobs:
             --base "$BASE_BRANCH" \
             --head "release/$VERSION" \
             --title "Release $NEXT" \
-            --body "Changelog generado con git-cliff. Revisar antes de mergear: se publican el tag y el Release $NEXT.")"
+            --body "Changelog generado con git-cliff a partir de los PRs mergeados a develop desde la release anterior. Revisar antes de mergear: se publican el tag y el Release $NEXT.")"
           # El dispatch ejecuta el check en el SHA de release, no en el de la rama default.
           gh workflow run pr-origin-check.yml --ref "release/$VERSION" -f "pr_number=${PR_URL##*/}"

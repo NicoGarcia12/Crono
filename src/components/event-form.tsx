@@ -211,7 +211,7 @@ export function EventForm({ initial, submitLabel, onSubmit }: EventFormProps) {
           <TextInput
             style={styles.input}
             accessibilityLabel="Teléfono"
-            placeholder="+54 9 11 5555-5555"
+            placeholder="Ej: 11 5555-5555"
             placeholderTextColor={colors.textSubtle}
             keyboardType="phone-pad"
             value={phone}

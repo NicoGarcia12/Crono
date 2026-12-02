@@ -88,7 +88,7 @@ function ContactStep({ candidate, progress, saving, isLast, onSkip, onSave }: Co
           style={styles.nameInput}
           value={name}
           onChangeText={setName}
-          placeholder="Nombre"
+          placeholder="Ej: Juan"
           placeholderTextColor={colors.textSubtle}
           accessibilityLabel="Nombre con el que se guarda el cumpleaños"
         />

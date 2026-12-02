@@ -104,7 +104,7 @@ export function GiftIdeasList({ items, onAdd, onEdit, onGiven }: GiftIdeasListPr
         <TextInput
           style={styles.addInput}
           accessibilityLabel="Nueva idea de regalo"
-          placeholder="Ej: campera, entradas al cine..."
+          placeholder="Ej: campera, entradas al cine…"
           placeholderTextColor={colors.textSubtle}
           value={draft}
           onChangeText={setDraft}

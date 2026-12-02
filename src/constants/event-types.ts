@@ -12,7 +12,7 @@ export const DEFAULT_EVENT_TYPES: Record<
 > = {
   evento: { label: 'Evento', icon: 'calendar', color: '#168BFF', defaultYearly: false },
   cumpleanos: { label: 'Cumpleaños', icon: 'gift', color: '#E91E63', defaultYearly: true },
-  aniversario: { label: 'Aniversario', icon: 'heart', color: '#9C27B0', defaultYearly: true },
+  aniversario: { label: 'Fecha especial', icon: 'heart', color: '#9C27B0', defaultYearly: true },
   festivo: { label: 'Día festivo', icon: 'sunny', color: '#FF9800', defaultYearly: true },
   cita_medica: { label: 'Cita médica', icon: 'medkit', color: '#4CAF50', defaultYearly: false },
 };

@@ -38,7 +38,7 @@ describe('migración de recordatorios v1 a v2', () => {
     await initDatabase();
 
     // Cada paso confirma esquema/datos y user_version en la misma transacción.
-    expect(database.withTransactionAsync).toHaveBeenCalledTimes(15);
+    expect(database.withTransactionAsync).toHaveBeenCalledTimes(16);
     expect(database.execAsync).toHaveBeenCalledWith('PRAGMA user_version = 2');
   });
 
@@ -75,8 +75,8 @@ describe('migración de recordatorios v1 a v2', () => {
 
     await initDatabase();
 
-    // Un intento fallido de v2 más los quince pasos confirmados de v2 a v16.
-    expect(database.withTransactionAsync).toHaveBeenCalledTimes(16);
+    // Un intento fallido de v2 más los dieciséis pasos confirmados de v2 a v17.
+    expect(database.withTransactionAsync).toHaveBeenCalledTimes(17);
     expect(appliedMigrationStatements).toContain('PRAGMA user_version = 2');
   });
 });
@@ -169,7 +169,19 @@ describe('migración de tipos componibles v11 a v12', () => {
     expect(database.applied()).toContain('PRAGMA user_version = 15');
   });
 
-  it('v16 renombra Aniversario a Fecha especial solo si el usuario no lo personalizó', async () => {
+  it('v16 agrega el día opcional de las notas: las existentes quedan generales (NULL)', async () => {
+    const database = v11Database();
+    const { initDatabase }: typeof import('@/db/database') = require('@/db/database');
+    await initDatabase();
+
+    const applied = database.applied();
+    // Columna nueva sin DEFAULT ni UPDATE: ninguna nota existente se toca ni se pierde.
+    expect(applied).toContain('ALTER TABLE notes ADD COLUMN date TEXT');
+    expect(applied.join('\n')).not.toMatch(/UPDATE notes|DELETE FROM notes/);
+    expect(applied.indexOf('ALTER TABLE notes ADD COLUMN date TEXT')).toBeLessThan(applied.indexOf('PRAGMA user_version = 16'));
+  });
+
+  it('v17 renombra Aniversario a Fecha especial solo si el usuario no lo personalizó', async () => {
     const database = v11Database();
     const { initDatabase }: typeof import('@/db/database') = require('@/db/database');
     await initDatabase();
@@ -183,7 +195,7 @@ describe('migración de tipos componibles v11 a v12', () => {
     );
     // La clave interna y los eventos no se tocan.
     expect(sql).not.toMatch(/UPDATE events SET type = 'aniversario'|SET key =/);
-    expect(database.applied()).toContain('PRAGMA user_version = 16');
+    expect(database.applied()).toContain('PRAGMA user_version = 17');
   });
 
   it('si falla a mitad de camino no deja nada aplicado y se puede reintentar', async () => {
@@ -205,5 +217,46 @@ describe('migración de tipos componibles v11 a v12', () => {
 
     await initDatabase();
     expect(database.applied()).toContain('PRAGMA user_version = 12');
+  });
+});
+
+describe('migración v16 a v17 (Fecha especial)', () => {
+  beforeEach(() => {
+    jest.resetModules();
+    jest.clearAllMocks();
+  });
+
+  function v16Database(noteColumns: string[]) {
+    const applied: string[] = [];
+    const database: MigrationDatabaseDouble = {
+      getFirstAsync: jest.fn().mockResolvedValue({ user_version: 16 }),
+      getAllAsync: jest.fn(async (sql) => (sql === 'PRAGMA table_info(notes)' ? noteColumns.map((name) => ({ name })) : [])),
+      execAsync: jest.fn(async (sql) => {
+        applied.push(sql);
+      }),
+      withTransactionAsync: jest.fn(async (task) => task()),
+    };
+    mockOpenDatabaseAsync.mockResolvedValue(database as unknown as SQLiteDatabase);
+    return applied;
+  }
+
+  it('repara la base que corrió la vieja v16 del renombre y quedó sin notes.date', async () => {
+    const applied = v16Database(['id', 'title', 'content', 'created_at', 'updated_at']);
+    const { initDatabase }: typeof import('@/db/database') = require('@/db/database');
+    await initDatabase();
+
+    expect(applied).toContain('ALTER TABLE notes ADD COLUMN date TEXT');
+    expect(applied.join('\n')).not.toMatch(/UPDATE notes|DELETE FROM notes/);
+    expect(applied.indexOf('ALTER TABLE notes ADD COLUMN date TEXT')).toBeLessThan(applied.indexOf('PRAGMA user_version = 17'));
+  });
+
+  it('en la base de develop (v16 con notes.date) solo renombra y no vuelve a agregar la columna', async () => {
+    const applied = v16Database(['id', 'title', 'content', 'created_at', 'updated_at', 'date']);
+    const { initDatabase }: typeof import('@/db/database') = require('@/db/database');
+    await initDatabase();
+
+    expect(applied.join('\n')).not.toContain('ADD COLUMN date');
+    expect(applied.join('\n')).toContain("UPDATE event_types SET label = 'Fecha especial'");
+    expect(applied).toContain('PRAGMA user_version = 17');
   });
 });

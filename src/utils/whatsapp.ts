@@ -4,7 +4,7 @@ import type { Capability, EventItem } from '@/types';
  * Saludo por WhatsApp.
  *
  * 💡 Aprendizaje: no hace falta ninguna librería ni permiso especial. WhatsApp
- * expone un link universal (`https://wa.me/<numero>?text=<mensaje>`): al abrirlo
+ * expone un link universal (`https://wa.me/<numero>`): al abrirlo
  * el sistema operativo se lo pasa a la app de WhatsApp si está instalada, y si
  * no, cae en la versión web. Lo único delicado es el formato del número: wa.me
  * exige SOLO dígitos, con código de país y sin el '+'.
@@ -42,26 +42,12 @@ export function normalizePhone(raw: string | null, countryCode = DEFAULT_COUNTRY
   return `${countryCode}${digits}`;
 }
 
-/**
- * Mensaje sugerido (el usuario lo puede editar en WhatsApp antes de enviarlo).
- * Si el tipo tiene edad es un cumpleaños: se le desea feliz cumple.
- */
-export function greetingMessage(event: Pick<EventItem, 'title'>, capabilities: readonly Capability[]): string {
-  const nombre = event.title.split(' ')[0]; // solo el nombre de pila
-
-  if (capabilities.includes('edad')) return `¡Feliz cumple, ${nombre}! 🎉`;
-  return `¡Hola, ${nombre}!`;
-}
-
-/** Link universal de WhatsApp con el saludo ya escrito. Null si el evento no tiene teléfono. */
-export function whatsappUrl(
-  event: Pick<EventItem, 'title' | 'phone'>,
-  capabilities: readonly Capability[],
-): string | null {
+/** Link universal de WhatsApp que abre el chat con la persona. Null si el evento no tiene teléfono. */
+export function whatsappUrl(event: Pick<EventItem, 'phone'>): string | null {
   const phone = normalizePhone(event.phone);
   if (!phone) return null;
 
-  return `https://wa.me/${phone}?text=${encodeURIComponent(greetingMessage(event, capabilities))}`;
+  return `https://wa.me/${phone}`;
 }
 
 /** El botón aparece solo si el tipo tiene saludo por WhatsApp y el evento tiene número. */

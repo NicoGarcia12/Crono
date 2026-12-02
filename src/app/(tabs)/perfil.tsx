@@ -70,7 +70,7 @@ export default function PerfilScreen() {
    * evento en la agenda, marcado como propio. Desde su detalle —o desde el
    * botón de esta misma tarjeta— se lleva la lista de quién me saludó.
    */
-  const handleSaveMyBirthday = async (isoDate: string) => {
+  const handleSaveMyBirthday = async ({ date, yearUnknown }: { date: string; yearUnknown: 0 | 1 }) => {
     const title = displayName
       ? `Cumpleaños de ${displayName}`
       : "Mi cumpleaños";
@@ -82,7 +82,8 @@ export default function PerfilScreen() {
           data: {
             ...myBirthday,
             title,
-            date: isoDate,
+            date,
+            yearUnknown,
             reminders: myBirthday.reminders,
             tags: myBirthday.tags.map((tag) => tag.name),
           },
@@ -96,7 +97,7 @@ export default function PerfilScreen() {
       addEvent({
         title,
         type: MY_BIRTHDAY_TYPE_KEY,
-        date: isoDate,
+        date,
         time: null,
         description: null,
         contactId: null,
@@ -106,7 +107,7 @@ export default function PerfilScreen() {
         isMine: 1,
         tags: [],
         photoUri: null,
-        yearUnknown: 0,
+        yearUnknown,
       }),
     ).unwrap();
   };
@@ -287,7 +288,7 @@ export default function PerfilScreen() {
       <View style={styles.infoCard}>
         <InfoRow
           icon="lock-closed"
-          text="La app pide la huella, cara o credencial de tu celular al abrirse y al volver después de más de 2 minutos fuera. Sin credencial del sistema, necesitás configurar una para entrar."
+          text="Si tu celular tiene bloqueo (PIN, patrón, huella o cara), Crono lo pide para abrir tu agenda."
         />
         <InfoRow
           icon="phone-portrait"

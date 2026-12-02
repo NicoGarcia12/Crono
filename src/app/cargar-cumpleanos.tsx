@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { confirmDestructive, showError } from '@/components/confirm';
-import { BirthdayWizard, type BirthdayWizardEntry } from '@/components/birthday-wizard';
+import { BirthdayWizard } from '@/components/birthday-wizard';
 import { ContactPickList } from '@/components/contact-pick-list';
-import { candidateToEvent, fetchContacts, type ContactCandidate } from '@/contacts/birthday-import';
+import { candidateToEvent, fetchContacts, type BirthdayChoice, type ContactCandidate } from '@/contacts/birthday-import';
 import { offerRemindersAfterFirstEvent } from '@/notifications/permission-prompt';
 import { logUnavailable, unavailableMessage } from '@/platform/runtime';
 import { store, useAppDispatch } from '@/store';
@@ -75,16 +75,12 @@ export default function CargarCumpleanosScreen() {
     await load(); // la lista se rearma: el contacto vuelve a estar disponible
   };
 
-  const handleSave = async (entries: BirthdayWizardEntry[]) => {
+  const handleSave = async (entries: BirthdayChoice[]) => {
     setSaving(true);
     try {
       // Un solo thunk mantiene juntos eventos, recordatorios y rollback de
       // avisos nativos; Redux se actualiza recién si SQLite hizo commit.
-      await dispatch(
-        addContactBirthdays(
-          entries.map(({ candidate, date, name }) => candidateToEvent(candidate, date, name)),
-        ),
-      ).unwrap();
+      await dispatch(addContactBirthdays(entries.map(candidateToEvent))).unwrap();
       router.back();
       // Cargar cumpleaños desde contactos también cuenta como primer evento.
       void offerRemindersAfterFirstEvent();

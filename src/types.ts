@@ -242,12 +242,14 @@ export interface Note {
   id: number;
   title: string;
   content: string;
+  /** Día al que pertenece la nota ('YYYY-MM-DD'), o null si es una nota general. */
+  date: string | null;
   /** Timestamps ISO completos, ej. '2026-07-11T14:30:00.000Z'. */
   createdAt: string;
   updatedAt: string;
 }
 
-export type NewNote = Pick<Note, 'title' | 'content'>;
+export type NewNote = Pick<Note, 'title' | 'content' | 'date'>;
 
 /**
  * Una idea de regalo anotada para la persona de un evento. Lista libre, sin

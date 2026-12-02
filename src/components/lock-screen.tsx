@@ -12,6 +12,11 @@ import { useThemeColors } from '@/theme/use-theme';
  * lo prohíbe por seguridad). Lo que sí puede hacer es DELEGAR en el sistema:
  * expo-local-authentication abre el desbloqueo nativo (huella, cara o PIN,
  * el mismo que usás para desbloquear el teléfono) y solo nos dice si pasó o no.
+ *
+ * Crono usa la seguridad del celular: si el celular no tiene bloqueo, no hay
+ * nada que pedir y la app abre directo. Se consulta cada vez que esta pantalla
+ * se monta (al abrir y al volver), así que si después se configura un bloqueo,
+ * Crono empieza a pedirlo sin tocar nada en la app.
  */
 
 interface LockScreenProps {
@@ -24,6 +29,9 @@ export function LockScreen({ onUnlock }: LockScreenProps): ReactElement {
 
   const [message, setMessage] = useState<string | null>(null);
   const [authenticating, setAuthenticating] = useState(false);
+  // Hasta saber si el celular tiene bloqueo no mostramos "Crono está bloqueada":
+  // quien no tiene bloqueo entra directo, sin ver un parpadeo de esta pantalla.
+  const [lockVisible, setLockVisible] = useState(false);
   const inFlightRef = useRef(false);
   const mountedRef = useRef(true);
   // Donde no hay credencial del sistema que consultar (web) la UI es la misma que en el
@@ -39,15 +47,15 @@ export function LockScreen({ onUnlock }: LockScreenProps): ReactElement {
 
     try {
       // Hardware/enrollment describen sólo biometría. SECRET incluye PIN/patrón
-      // del SO: no tener huella configurada nunca equivale a estar autenticado.
+      // del SO, así que NONE significa "el celular no tiene ningún bloqueo".
       const level = await LocalAuthentication.getEnrolledLevelAsync();
       if (!mountedRef.current) return;
       if (level === LocalAuthentication.SecurityLevel.NONE) {
-        setMessage(
-          'Configurá un PIN, patrón o contraseña en los Ajustes de seguridad de tu celular y volvé a intentar. Sin una credencial del sistema, Crono no puede habilitar el desbloqueo.',
-        );
+        // Sin bloqueo en el celular no hay identidad que verificar: abrimos directo.
+        onUnlock();
         return;
       }
+      setLockVisible(true);
 
       const result = await LocalAuthentication.authenticateAsync({
         promptMessage: 'Desbloqueá Crono',
@@ -64,8 +72,10 @@ export function LockScreen({ onUnlock }: LockScreenProps): ReactElement {
         setMessage('No se pudo verificar tu identidad. Intentá de nuevo.');
       }
     } catch {
-      // Un módulo no disponible o una excepción tampoco prueban identidad.
+      // Un módulo no disponible o una excepción tampoco prueban identidad:
+      // se muestra el bloqueo para que se pueda reintentar.
       if (mountedRef.current) {
+        setLockVisible(true);
         setMessage('No se pudo verificar tu identidad. Intentá de nuevo.');
       }
     } finally {
@@ -87,6 +97,12 @@ export function LockScreen({ onUnlock }: LockScreenProps): ReactElement {
     // Ignoramos respuestas tardías: un prompt nativo puede sobrevivir a esta vista.
     return () => { mountedRef.current = false; };
   }, [authenticate]);
+
+  // En el celular, mientras se consulta su seguridad, sólo se ve el fondo.
+  // En web no hay nada que consultar y se muestra la pantalla de siempre.
+  if (localLockAvailable && !lockVisible) {
+    return <View style={styles.container} />;
+  }
 
   return (
     <View style={styles.container}>

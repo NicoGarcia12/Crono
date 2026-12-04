@@ -4,13 +4,15 @@ import type * as ReactNative from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 
 import RootLayout from "@/app/_layout";
+import { confirmAction } from "@/components/confirm";
+import { initDatabase } from "@/db/database";
 import { reconcileReminders } from "@/notifications/reconcile";
 import { type RuntimeCapability, logUnavailable } from "@/platform/runtime";
 
 /**
  * Arranque de la app (CRONO44): el bootstrap crea el canal Android de avisos
- * pero ya NO pide el permiso de notificaciones (eso pasa después de la
- * bienvenida, en NameSetup). Todo lo que toca BD, SO o pantallas se mockea:
+ * pero ya NO pide el permiso de notificaciones (eso pasa al guardar el primer
+ * evento). Todo lo que toca BD, SO o pantallas se mockea:
  * acá solo importa qué funciones de notificaciones llama el arranque.
  */
 
@@ -39,6 +41,11 @@ jest.mock("@/db/database", () => ({
 }));
 jest.mock("@/db/photos-repo", () => ({
   cleanupPhotosWithNotice: jest.fn().mockResolvedValue(undefined),
+}));
+// Solo se observa qué diálogo se ofrece; responder "no" corta el ciclo de reintentos.
+jest.mock("@/components/confirm", () => ({
+  ...jest.requireActual<object>("@/components/confirm"),
+  confirmAction: jest.fn().mockResolvedValue(false),
 }));
 jest.mock("expo-splash-screen", () => ({
   preventAutoHideAsync: jest.fn().mockResolvedValue(true),
@@ -135,6 +142,56 @@ describe("<RootLayout /> bootstrap si crear el canal falla", () => {
     await waitFor(() => expect(mockHideSplash).toHaveBeenCalled());
 
     expect(warn).toHaveBeenCalled();
+  });
+});
+
+/** Mensajes de arranque en lenguaje natural: el detalle técnico va a la consola. */
+describe("<RootLayout /> mensajes de arranque", () => {
+  let consoleError: jest.SpyInstance;
+
+  beforeEach(() => {
+    consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    consoleError.mockRestore();
+  });
+
+  it("si no arranca, muestra un mensaje amable sin el error técnico", async () => {
+    jest.mocked(initDatabase).mockRejectedValueOnce(new Error("SQLITE_CANTOPEN: unable to open database file"));
+    await render(<RootLayout />);
+
+    expect(await screen.findByText("No se pudo iniciar Crono")).toBeTruthy();
+    expect(screen.getByText("Cerrá la app y volvé a abrirla. Si sigue pasando, reiniciá el celular.")).toBeTruthy();
+    expect(screen.queryByText(/SQLITE/)).toBeNull();
+    expect(consoleError).toHaveBeenCalled();
+  });
+
+  it("si la puesta al día de avisos queda incompleta, lo dice sin tecnicismos", async () => {
+    mockReconcile.mockResolvedValueOnce({ status: "incomplete", migrated: 0, failed: [] });
+    await render(<RootLayout />);
+
+    await waitFor(() =>
+      expect(confirmAction).toHaveBeenCalledWith(
+        "Avisos pendientes",
+        "Algunos avisos no se pudieron poner al día y quizás te llegue alguno viejo. Podés reintentar ahora.",
+        "Reintentar avisos",
+      ),
+    );
+  });
+
+  it("si revisar los avisos falla, no muestra el error crudo y lo manda a la consola", async () => {
+    mockReconcile.mockRejectedValueOnce(new Error("SQLite sin espacio"));
+    await render(<RootLayout />);
+
+    await waitFor(() =>
+      expect(confirmAction).toHaveBeenCalledWith(
+        "Avisos pendientes",
+        "No se pudieron revisar tus avisos. Podés reintentar ahora.",
+        "Reintentar avisos",
+      ),
+    );
+    expect(consoleError).toHaveBeenCalled();
   });
 });
 

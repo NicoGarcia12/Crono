@@ -6,6 +6,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CalendarGrid } from '@/components/calendar-grid';
 import { EventCard } from '@/components/event-card';
 import { MonthBirthdaysList } from '@/components/month-birthdays-list';
+import { PeriodNav } from '@/components/period-nav';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { loadGreetingsSent, toggleGreetingSent } from '@/store/greetings-sent-slice';
 import { useCapabilityLookup } from '@/constants/use-event-types';
@@ -14,6 +15,7 @@ import {
   greetableInMonth,
   buildWeek,
   eventsByDay as groupEventsByDay,
+  notesByDay as groupNotesByDay,
   periodLabel,
   shiftMonth,
   shiftWeek,
@@ -25,8 +27,9 @@ import { useThemeColors } from '@/theme/use-theme';
 
 /**
  * Pestaña Calendario: grilla mensual o semanal, navegable hacia adelante y
- * atrás, con los eventos marcados por color según su tipo. Al tocar un día se
- * listan los eventos de ese día.
+ * atrás, con los eventos marcados por color según su tipo y los días con nota
+ * marcados aparte. Al tocar un día se listan sus notas y sus eventos, y se le
+ * puede agregar una nota.
  */
 export default function CalendarioScreen(): JSX.Element {
   const colors = useThemeColors();
@@ -35,6 +38,7 @@ export default function CalendarioScreen(): JSX.Element {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const events = useAppSelector((state) => state.events.items);
+  const notes = useAppSelector((state) => state.notes.items);
   const greetingsSent = useAppSelector((state) => state.greetingsSent);
 
   const [mode, setMode] = useState<CalendarMode>('mes');
@@ -78,6 +82,8 @@ export default function CalendarioScreen(): JSX.Element {
   );
 
   const byDay = useMemo(() => groupEventsByDay(events, weeks.flat()), [events, weeks]);
+  // Las notas no se repiten ni dependen del período: se agrupan una sola vez por cambio de notas.
+  const notesByDay = useMemo(() => groupNotesByDay(notes), [notes]);
 
   const move = (delta: number) => {
     setAnchor((current) => (mode === 'mes' ? shiftMonth(current, delta) : shiftWeek(current, delta)));
@@ -100,6 +106,7 @@ export default function CalendarioScreen(): JSX.Element {
     () => selectedEvents.slice().sort((a, b) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99')),
     [selectedEvents],
   );
+  const selectedNotes = notesByDay.get(selectedIso) ?? [];
 
   return (
     <View style={styles.container}>
@@ -123,19 +130,18 @@ export default function CalendarioScreen(): JSX.Element {
       </View>
 
       {/* Navegación entre períodos */}
-      <View style={styles.navRow}>
-        <Pressable accessibilityLabel="Período anterior" hitSlop={10} onPress={() => move(-1)}>
-          <Ionicons name="chevron-back" size={22} color={colors.primary} />
-        </Pressable>
-        <Text style={styles.period}>{capitalize(periodLabel(anchor, mode))}</Text>
-        <Pressable accessibilityLabel="Período siguiente" hitSlop={10} onPress={() => move(1)}>
-          <Ionicons name="chevron-forward" size={22} color={colors.primary} />
-        </Pressable>
-      </View>
+      <PeriodNav
+        label={capitalize(periodLabel(anchor, mode))}
+        previousLabel="Período anterior"
+        nextLabel="Período siguiente"
+        onPrevious={() => move(-1)}
+        onNext={() => move(1)}
+      />
 
       <CalendarGrid
         weeks={weeks}
         eventsByDay={byDay}
+        notesByDay={notesByDay}
         currentMonth={mode === 'mes' ? anchor.getMonth() : null}
         selectedIso={selectedIso}
         onSelect={setSelectedIso}
@@ -147,7 +153,7 @@ export default function CalendarioScreen(): JSX.Element {
         onToggle={handleToggleGreeted}
       />
 
-      {/* Eventos del día elegido */}
+      {/* Notas y eventos del día elegido */}
       {/* FlatList delega el montaje de celdas al renderer nativo y virtualiza la lista; JS solo entrega datos y callbacks. */}
       <FlatList
         testID="lista-virtualizada-eventos-del-dia"
@@ -155,8 +161,47 @@ export default function CalendarioScreen(): JSX.Element {
         contentContainerStyle={styles.dayListContent}
         data={sortedSelectedEvents}
         keyExtractor={(event) => String(event.id)}
-        ListHeaderComponent={<Text style={styles.dayTitle}>{capitalize(formatLongDate(selectedIso))}</Text>}
-        ListEmptyComponent={<Text style={styles.dayEmpty}>No hay nada agendado este día.</Text>}
+        // Las notas del día son pocas: van en el encabezado, antes de los eventos (que sí se virtualizan).
+        ListHeaderComponent={
+          <View>
+            <View style={styles.dayHeader}>
+              <Text style={styles.dayTitle}>{capitalize(formatLongDate(selectedIso))}</Text>
+              <Pressable
+                style={styles.addNote}
+                accessibilityRole="button"
+                accessibilityLabel="Agregar una nota para este día"
+                hitSlop={8}
+                onPress={() => router.push({ pathname: '/nota/nueva', params: { fecha: selectedIso } })}
+              >
+                <Ionicons name="add" size={18} color={colors.primary} />
+                <Text style={styles.addNoteText}>Agregar nota</Text>
+              </Pressable>
+            </View>
+            {selectedNotes.map((note) => (
+              <Pressable
+                key={note.id}
+                style={styles.noteCard}
+                accessibilityRole="button"
+                onPress={() => router.push({ pathname: '/nota/[id]', params: { id: String(note.id) } })}
+              >
+                <Ionicons name="document-text-outline" size={20} color={colors.textMuted} />
+                <View style={styles.noteBody}>
+                  <Text style={styles.noteTitle} numberOfLines={1}>
+                    {note.title}
+                  </Text>
+                  {note.content ? (
+                    <Text style={styles.noteSnippet} numberOfLines={1}>
+                      {note.content}
+                    </Text>
+                  ) : null}
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        }
+        ListEmptyComponent={
+          selectedNotes.length === 0 ? <Text style={styles.dayEmpty}>No hay nada agendado este día.</Text> : null
+        }
         renderItem={({ item: event }) => (
           <Pressable onPress={() => router.push({ pathname: '/evento/[id]', params: { id: String(event.id) } })}>
             {/* La tarjeta muestra la próxima ocurrencia; en el calendario ya sabemos el día. */}
@@ -185,22 +230,31 @@ const makeStyles = (c: ThemeColors) =>
   modeTextActive: { color: '#fff', fontWeight: '600' },
   todayButton: { marginLeft: 'auto', paddingHorizontal: 12, paddingVertical: 5 },
   todayText: { fontSize: 13, color: c.primary, fontWeight: '600' },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingVertical: 8,
-  },
-  period: { fontSize: 16, fontWeight: '700', color: c.text },
   dayList: { flex: 1, marginTop: 12 },
   dayListContent: { paddingBottom: 24 },
-  dayTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: c.textMuted,
+  dayHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     paddingHorizontal: 16,
     paddingBottom: 4,
   },
+  dayTitle: { flex: 1, fontSize: 13, fontWeight: '600', color: c.textMuted },
+  addNote: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 4 },
+  addNoteText: { fontSize: 13, color: c.primary, fontWeight: '600' },
+  noteCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: c.surfaceAlt,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginHorizontal: 16,
+    marginVertical: 4,
+  },
+  noteBody: { flex: 1, gap: 2 },
+  noteTitle: { fontSize: 15, fontWeight: '600', color: c.text },
+  noteSnippet: { fontSize: 13, color: c.textMuted },
   dayEmpty: { fontSize: 14, color: c.textSubtle, paddingHorizontal: 16, paddingVertical: 8 },
 });

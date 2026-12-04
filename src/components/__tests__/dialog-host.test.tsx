@@ -71,7 +71,7 @@ describe('<DialogHost />', () => {
 
     await act(async () => {
       notify('Listo', 'Se restauraron 3 eventos.');
-      showError('No se pudo guardar', { message: 'Disco lleno' });
+      notify('No se pudo guardar', 'Volvé a intentarlo.');
     });
 
     expect(screen.getByText('Listo')).toBeTruthy();
@@ -80,8 +80,45 @@ describe('<DialogHost />', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Entendido' }));
 
     expect(screen.getByText('No se pudo guardar')).toBeTruthy();
-    expect(screen.getByText('Disco lleno')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Entendido' }));
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+/**
+ * showError es para fallas inesperadas: el error técnico (SQLite, el sistema)
+ * nunca llega a la pantalla. La persona ve qué pasó y qué hacer; el detalle
+ * queda en la consola para quien desarrolla.
+ */
+describe('showError', () => {
+  let consoleError: jest.SpyInstance;
+  beforeEach(() => {
+    consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => consoleError.mockRestore());
+
+  it('muestra un mensaje amable por defecto y manda el error a la consola', async () => {
+    await renderWithStore(<DialogHost />);
+    const failure = new Error('SQLITE_FULL: database or disk is full');
+
+    await act(async () => {
+      showError('No se pudo guardar', failure);
+    });
+
+    expect(screen.getByText('No se pudo guardar')).toBeTruthy();
+    expect(screen.getByText('Volvé a intentarlo.')).toBeTruthy();
+    expect(screen.queryByText(/SQLITE/)).toBeNull();
+    expect(consoleError).toHaveBeenCalledWith('No se pudo guardar', failure);
+  });
+
+  it('acepta un mensaje propio para decir qué puede hacer la persona', async () => {
+    await renderWithStore(<DialogHost />);
+
+    await act(async () => {
+      showError('No se pudo eliminar', { message: 'database is locked' }, 'El evento sigue en tu agenda: volvé a intentarlo.');
+    });
+
+    expect(screen.getByText('El evento sigue en tu agenda: volvé a intentarlo.')).toBeTruthy();
+    expect(screen.queryByText(/database is locked/)).toBeNull();
   });
 });

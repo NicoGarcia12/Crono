@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Provider } from 'react-redux';
 
 import { DEFAULT_EVENT_BASES, capabilityLookup, typeCapabilities } from '@/constants/event-bases';
-import type { CustomField, EventItem, EventTypeMeta, FieldValues } from '@/types';
+import type { CustomField, EventItem, EventTypeMeta, FieldValues, Note } from '@/types';
 import { DEFAULT_EVENT_TYPES } from '@/constants/event-types';
 import type { RootState } from '@/store';
 import eventBasesReducer from '@/store/event-bases-slice';
@@ -52,6 +52,7 @@ export interface TestStoreExtra {
   types?: EventTypeMeta[];
   fieldValues?: Record<number, FieldValues>;
   events?: EventItem[];
+  notes?: Note[];
   /** Pisa campos de `settings` (nombre, tema, recorrido…) sobre su estado inicial. */
   settings?: Partial<SettingsState>;
 }
@@ -75,6 +76,7 @@ export function createTestStore(extra: TestStoreExtra = {}) {
       eventTypes: { items: [...defaultEventTypes, ...(extra.types ?? [])], status: 'ready' as const },
       fieldValues: { byEvent: extra.fieldValues ?? {}, status: 'ready' as const },
       events: { items: extra.events ?? [], status: 'ready' as const },
+      notes: { items: extra.notes ?? [], status: 'ready' as const },
       settings: { ...settingsReducer(undefined, { type: '@@test/init' }), ...extra.settings },
     },
   });

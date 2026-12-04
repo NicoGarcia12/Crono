@@ -53,13 +53,17 @@ function toNewEvent({ ref: _ref, fieldValues: _fieldValues, ...event }: BackupEv
   return enforceMineBirthday(event as NewEvent);
 }
 
-/** Mensaje accionable: la restauración es atómica, así que lo previo siempre queda como estaba. */
+/**
+ * Mensaje para la persona: la restauración es atómica, así que lo previo siempre
+ * queda como estaba. La causa técnica (SQLite, sistema de avisos) no se muestra:
+ * va a la consola y queda en `cause` para quien depure.
+ */
 function restoreFailure(cause: unknown, cleanupPending: boolean): Error {
-  const detail = cause instanceof Error ? cause.message : String(cause);
-  const recovery = cleanupPending
-    ? 'No se modificó ningún dato en SQLite. Quedó limpieza de avisos pendiente: usá Reintentar limpieza antes de restaurar otra vez.'
-    : 'No se modificó ningún dato: podés volver a intentarlo.';
-  return new Error(`${detail}\n${recovery}`, { cause });
+  console.error('Falló la restauración de la copia de seguridad', cause);
+  const message = cleanupPending
+    ? 'No se pudo restaurar la copia y no se cambió nada de tu agenda. Antes de volver a intentarlo, tocá "Reintentar limpieza" para borrar avisos que quedaron sueltos.'
+    : 'No se pudo restaurar la copia. No se cambió nada de tu agenda: podés volver a intentarlo.';
+  return new Error(message, { cause });
 }
 
 /**
@@ -74,7 +78,13 @@ function restoreFailure(cause: unknown, cleanupPending: boolean): Error {
 export const restoreBackup = createAsyncThunk<RestoreSummary | null, void, { state: RootState }>(
   'backup/restore',
   async (_, { getState, dispatch, rejectWithValue }) => {
-    const raw = await pickTextFile();
+    let raw: string | null;
+    try {
+      raw = await pickTextFile();
+    } catch (error) {
+      // Todavía no se tocó nada: el error del selector/lectura va a la consola, no a la pantalla.
+      throw restoreFailure(error, false);
+    }
     if (raw === null) return null; // el usuario canceló
 
     const parsed = parseBackup(raw);

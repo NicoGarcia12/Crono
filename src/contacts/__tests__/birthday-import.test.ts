@@ -54,6 +54,13 @@ describe('birthdayToIso', () => {
       hasYear: false,
     });
   });
+
+  it('trata year null (Android, cumpleaños --07-14) como sin año', () => {
+    expect(birthdayToIso({ day: 14, month: 7, year: null }, 2026)).toEqual({
+      date: '2026-07-14',
+      hasYear: false,
+    });
+  });
 });
 
 describe('toContactLike', () => {
@@ -275,7 +282,7 @@ describe('candidateToEvent', () => {
       loaded: null,
     };
 
-    expect(candidateToEvent(candidate, '1995-12-20')).toEqual({
+    expect(candidateToEvent({ candidate, date: '1995-12-20', name: 'Ana', yearUnknown: 0 })).toEqual({
       title: 'Ana',
       type: 'cumpleanos',
       date: '1995-12-20',
@@ -292,7 +299,7 @@ describe('candidateToEvent', () => {
     });
   });
 
-  it('si el contacto no traía año y se usa la fecha sugerida, queda con año desconocido', () => {
+  it('respeta el año desconocido que se eligió en el asistente', () => {
     const candidate: ContactCandidate = {
       key: 'c3',
       name: 'Bruno',
@@ -302,8 +309,8 @@ describe('candidateToEvent', () => {
       loaded: null,
     };
 
-    expect(candidateToEvent(candidate, '2026-03-02').yearUnknown).toBe(1);
-    // Si el usuario eligió otra fecha (con año), ya se sabe el año.
-    expect(candidateToEvent(candidate, '1990-03-02').yearUnknown).toBe(0);
+    expect(candidateToEvent({ candidate, date: '2026-03-02', name: 'Bruno', yearUnknown: 1 }).yearUnknown).toBe(1);
+    // Si en el asistente se cargó el año o la edad, ya se sabe el año.
+    expect(candidateToEvent({ candidate, date: '1990-03-02', name: 'Bruno', yearUnknown: 0 }).yearUnknown).toBe(0);
   });
 });

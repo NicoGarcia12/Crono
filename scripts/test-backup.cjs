@@ -261,7 +261,7 @@ function semantic(db) {
     sent: q(`
       SELECT s.year, s.greeted, e.title AS eventTitle
       FROM greetings_sent s JOIN events e ON e.id = s.event_id ORDER BY s.year, e.title, s.id`),
-    notes: q('SELECT title, content FROM notes ORDER BY title'),
+    notes: q('SELECT title, content, date FROM notes ORDER BY title, date'),
     bases: q('SELECT key, label, yearly, requires_time, capabilities, is_builtin FROM event_bases ORDER BY key'),
     types: q(`SELECT key, label, icon, color, default_yearly, is_builtin, base_key, extra_capabilities, hidden
               FROM event_types ORDER BY key`),
@@ -321,8 +321,8 @@ async function seedSource(d) {
   await add({ title: 'Duplicado', type: 'cumpleanos', date: '2001-01-01', yearly: 1 });
   await d.db.prepare('INSERT INTO gift_ideas (event_id, text, created_at) VALUES (?, ?, ?)')
     .run(ana.id, 'Idea sintética', '2026-01-01');
-  await store.dispatch(S.notes.addNote({ title: 'Nota uno', content: 'Contenido uno' })).unwrap();
-  await store.dispatch(S.notes.addNote({ title: 'Nota dos', content: 'Contenido dos' })).unwrap();
+  await store.dispatch(S.notes.addNote({ title: 'Nota uno', content: 'Contenido uno', date: null })).unwrap();
+  await store.dispatch(S.notes.addNote({ title: 'Nota dos', content: 'Contenido dos', date: '2026-12-03' })).unwrap();
 
   // Saludos de VARIOS años, enlazados y sueltos; nunca se visita la pantalla de saludos.
   const { greetings, sent } = repos;
@@ -342,7 +342,7 @@ async function seedLocal(d) {
   await d.store.dispatch(d.S.events.addEvent({
     ...original, title: 'Evento local', date: '2027-01-01', reminders: [{ amount: 3, unit: 'dias' }], tags: ['local'],
   })).unwrap();
-  await d.store.dispatch(d.S.notes.addNote({ title: 'Nota local', content: 'Solo en este celular' })).unwrap();
+  await d.store.dispatch(d.S.notes.addNote({ title: 'Nota local', content: 'Solo en este celular', date: null })).unwrap();
   await d.repos.greetings.insertGuest(2025, 'Invitado Local', null, true);
   d.control.reset();
 }
@@ -382,6 +382,11 @@ for (const platform of platforms) {
       assert.deepEqual(luna.fieldValues, { 'base:Especie': 'Gato', 'type:Juguetes': '["Pelota"]' });
       const refs = backup.events.map((e) => e.ref);
       assert.equal(new Set(refs).size, refs.length, 'los ref son únicos');
+      assert.deepEqual(
+        backup.notes.map(({ title, date }) => [title, date]).sort(),
+        [['Nota dos', '2026-12-03'], ['Nota uno', null]],
+        'cada nota viaja con su día (o sin día si es general)',
+      );
     } finally { source.db.close(); }
   });
 
@@ -684,11 +689,44 @@ test('un backup v1 sigue leyéndose: invitados sin vínculo, sin campos de v2, e
     assert.equal(target.db.prepare('SELECT COUNT(*) AS n FROM greetings_sent').get().n, 0);
     assert.notEqual(target.db.prepare("SELECT label FROM event_types WHERE key = 'cumpleanos'").get().label, 'No debe aplicarse');
     assert.equal(target.db.prepare("SELECT value FROM settings WHERE key = 'displayName'").get().value, 'Nombre V1');
+    assert.equal(target.db.prepare("SELECT date FROM notes WHERE title = 'Nota v1'").get().date, null, 'una copia sin días restaura notas generales');
     const before = snapshot(target.db);
     const again = await target.restore(v1);
     assert.deepEqual(snapshot(target.db), before);
     assert.equal(again.events + again.notes + again.greetings, 0);
     assert.match(target.load('@/backup/backup').describeRestore(first).message, /formato anterior/);
+  } finally { target.db.close(); }
+});
+
+test('las notas de un día se restauran con su día, junto a las generales, y reimportar no duplica', async () => {
+  const target = await device('android');
+  try {
+    // La misma nota general ya existe en este celular: la del día es otra nota (otra clave).
+    await target.store.dispatch(target.S.notes.addNote({ title: 'Torta', content: 'Chocolate', date: null })).unwrap();
+    const file = JSON.stringify({
+      app: 'crono', formatVersion: 2, displayName: null, events: [],
+      notes: [
+        { title: 'Torta', content: 'Chocolate', date: null },
+        { title: 'Torta', content: 'Chocolate', date: '2026-12-03' },
+        { title: 'Turno', content: '', date: '2026-12-04' },
+      ],
+    });
+    const first = await target.restore(file);
+    assert.deepEqual({ notes: first.notes, skipped: first.skipped }, { notes: 2, skipped: 1 });
+    assert.deepEqual(semantic(target.db).notes, [
+      { title: 'Torta', content: 'Chocolate', date: null },
+      { title: 'Torta', content: 'Chocolate', date: '2026-12-03' },
+      { title: 'Turno', content: '', date: '2026-12-04' },
+    ]);
+    assert.deepEqual(
+      target.store.getState().notes.items.map((n) => n.date).sort(),
+      ['2026-12-03', '2026-12-04', null].sort(),
+      'Redux recarga las notas con su día',
+    );
+    const before = snapshot(target.db);
+    const again = await target.restore(file);
+    assert.deepEqual(snapshot(target.db), before);
+    assert.equal(again.notes, 0);
   } finally { target.db.close(); }
 });
 
@@ -870,7 +908,7 @@ const concurrentWriters = [
     (d, f) => assert.equal(d.db.prepare('SELECT id FROM events WHERE id = ?').get(f.event.id), undefined)],
   ['recrear tipo de fábrica', (d) => d.repos.eventTypes.ensureBuiltinType('festivo'),
     (d) => assert.equal(d.db.prepare("SELECT is_builtin FROM event_types WHERE key = 'festivo'").get().is_builtin, 1)],
-  ['guardar nota', (d) => d.load('@/db/notes-repo').insertNote({ title: 'Nota concurrente', content: 'Independiente' }),
+  ['guardar nota', (d) => d.load('@/db/notes-repo').insertNote({ title: 'Nota concurrente', content: 'Independiente', date: null }),
     (d) => assert.equal(d.db.prepare("SELECT COUNT(*) AS n FROM notes WHERE title = 'Nota concurrente'").get().n, 1)],
   ['guardar perfil', (d) => d.repos.settings.setSetting('displayName', 'Perfil concurrente'),
     (d) => assert.equal(d.db.prepare("SELECT value FROM settings WHERE key = 'displayName'").get().value, 'Perfil concurrente')],
@@ -990,7 +1028,7 @@ for (const platform of platforms) {
       assert.equal(target.notifier.calls, calls, 'repetir restore no suma avisos mientras queda limpieza');
       const dialogs = target.load('@/components/confirm');
       const dialog = dialogs.currentDialog();
-      assert.equal(dialog.title, 'Limpieza de avisos pendiente');
+      assert.equal(dialog.title, 'Quedaron avisos por borrar');
       assert.ok(dialog.buttons.some((button) => button.label === 'Reintentar limpieza'));
       target.notifier.failCancelIds.clear();
       dialogs.resolveDialog(dialog.id, true);

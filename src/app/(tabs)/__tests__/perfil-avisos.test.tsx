@@ -9,8 +9,8 @@ import { renderWithStore } from "@/test-utils";
 
 /**
  * Fila "Avisos" de Perfil (CRONO44, ronda 2): deja activar los avisos a quien
- * ya tenía la app o los negó. Muestra el estado del permiso y, al tocarla:
- *  - 'askable' → mismo diálogo explicativo que la bienvenida y, al cerrarlo, el pedido;
+ * ya tenía la app, los negó o todavía no guardó ningún evento. Muestra el estado del permiso y, al tocarla:
+ *  - 'askable' → diálogo explicativo "Avisos de tus eventos" y, al cerrarlo, el pedido;
  *  - 'blocked' → abre los ajustes del sistema (no se puede volver a pedir);
  *  - 'granted' → no hace nada.
  * Se refresca cuando la app vuelve a primer plano. Oculta sin recordatorios.
@@ -143,7 +143,7 @@ describe("<PerfilScreen /> fila Avisos: estado", () => {
     // Un solo texto, sea por build (Expo Go Android) o por web: la causa va al log, no a la UI.
     expect(
       screen.getByText(
-        "Esta versión no programa recordatorios. Las anticipaciones se guardan como referencia.",
+        "Acá Crono no puede mandarte avisos. Lo que elijas en cada evento queda anotado.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/navegador|Crono web|versión web/)).toBeNull();

@@ -54,7 +54,7 @@ export function RemindersField({ value, onChange }: RemindersFieldProps) {
         <View style={styles.unavailableNotice}>
           <Ionicons name="warning" size={16} color={colors.danger} />
           <Text style={styles.unavailableText}>
-            Esta versión no programa recordatorios. Las anticipaciones se guardan como referencia.
+            Acá Crono no puede mandarte avisos. Lo que elijas queda anotado en el evento.
           </Text>
         </View>
       ) : null}
@@ -101,7 +101,7 @@ export function RemindersField({ value, onChange }: RemindersFieldProps) {
         <TextInput
           style={styles.amountInput}
           accessibilityLabel="Cantidad del recordatorio"
-          placeholder="2"
+          placeholder="1"
           placeholderTextColor={colors.textSubtle}
           keyboardType="number-pad"
           value={amount}

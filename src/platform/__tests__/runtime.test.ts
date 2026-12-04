@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-import { showError } from '@/components/confirm';
+import { notify } from '@/components/confirm';
 import {
   RUNTIME_CAPABILITIES,
   type RuntimeCapability,
@@ -34,7 +34,7 @@ jest.mock('expo-constants', () => ({
   },
   ExecutionEnvironment: { Bare: 'bare', Standalone: 'standalone', StoreClient: 'storeClient' },
 }));
-jest.mock('@/components/confirm', () => ({ showError: jest.fn() }));
+jest.mock('@/components/confirm', () => ({ notify: jest.fn() }));
 
 const originalOS = Platform.OS;
 let warn: jest.SpyInstance;
@@ -123,7 +123,7 @@ describe('logUnavailable', () => {
       capability: 'contacts',
       runtime: 'web',
     });
-    expect(showError).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it('anota el entorno real, no siempre web', () => {
@@ -139,6 +139,7 @@ describe('logUnavailable', () => {
 });
 
 describe('reportUnavailable', () => {
+  // El texto de "no disponible" ya está escrito para la persona: se muestra tal cual.
   it('loguea y muestra el diálogo con el mismo mensaje', () => {
     enter('web');
 
@@ -147,7 +148,7 @@ describe('reportUnavailable', () => {
     const message = unavailableMessage('photos');
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(message, { capability: 'photos', runtime: 'web' });
-    expect(showError).toHaveBeenCalledTimes(1);
-    expect(showError).toHaveBeenCalledWith('No se pudo elegir la foto', message);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith('No se pudo elegir la foto', message);
   });
 });

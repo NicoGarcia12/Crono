@@ -75,6 +75,7 @@ const nota: Note = {
   id: 9,
   title: 'Lista del súper',
   content: 'Pan, leche',
+  date: null,
   createdAt: '2026-07-01T10:00:00.000Z',
   updatedAt: '2026-07-01T10:00:00.000Z',
 };
@@ -232,11 +233,22 @@ describe('restoreBackup', () => {
     expect(mockRepo.applyBackupRestore).not.toHaveBeenCalled();
   });
 
+  it('si no se puede leer el archivo elegido, falla con un mensaje claro sin el error técnico', async () => {
+    mockPick.mockRejectedValue(new Error('FileSystem: EACCES permission denied, open content://x'));
+
+    const error = await makeStore().dispatch(restoreBackup()).unwrap().catch((e: unknown) => e);
+
+    expect(error).toMatchObject({
+      message: 'No se pudo restaurar la copia. No se cambió nada de tu agenda: podés volver a intentarlo.',
+    });
+    expect(JSON.stringify(error)).not.toMatch(/EACCES|FileSystem/);
+  });
+
   it('falla con un mensaje claro si el archivo no es un backup, sin tocar nada', async () => {
     mockPick.mockResolvedValue('cualquier cosa');
 
     await expect(makeStore().dispatch(restoreBackup()).unwrap()).rejects.toBe(
-      'El archivo no es un backup válido de Crono.',
+      'Ese archivo no es una copia de seguridad de Crono.',
     );
     expect(mockRepo.findMissingEventIndexes).not.toHaveBeenCalled();
     expect(mockRepo.applyBackupRestore).not.toHaveBeenCalled();
@@ -252,9 +264,13 @@ describe('restoreBackup', () => {
       .mockResolvedValueOnce(counts({ events: 1 }));
     const store = makeStore();
 
-    await expect(store.dispatch(restoreBackup()).unwrap()).rejects.toMatchObject({
-      message: 'SQLite sin espacio\nNo se modificó ningún dato: podés volver a intentarlo.',
+    const error: unknown = await store.dispatch(restoreBackup()).unwrap().catch((e: unknown) => e);
+    // El mensaje es para la persona: sin la causa técnica (esa va a la consola).
+    expect(error).toMatchObject({
+      message: 'No se pudo restaurar la copia. No se cambió nada de tu agenda: podés volver a intentarlo.',
     });
+    // unwrap() rechaza con el error serializado (objeto plano), no con la instancia.
+    expect(JSON.stringify(error)).not.toMatch(/SQLite/);
     expect(mockCancel).toHaveBeenCalledWith(scheduled);
     expect(store.getState().events.items).toEqual([]); // no se recargó nada
     expect(jest.mocked(eventsRepo.findAllEvents)).not.toHaveBeenCalled();
@@ -272,7 +288,7 @@ describe('restoreBackup', () => {
     mockSchedule.mockResolvedValueOnce(first).mockRejectedValueOnce(new Error('Permiso de avisos revocado'));
 
     await expect(makeStore().dispatch(restoreBackup()).unwrap()).rejects.toMatchObject({
-      message: expect.stringContaining('Permiso de avisos revocado'),
+      message: expect.stringContaining('No se cambió nada de tu agenda'),
     });
     expect(mockCancel).toHaveBeenCalledWith(first);
     expect(mockRepo.applyBackupRestore).not.toHaveBeenCalled();
@@ -289,7 +305,7 @@ describe('restoreBackup', () => {
     const store = makeStore();
 
     await expect(store.dispatch(restoreBackup()).unwrap()).rejects.toMatchObject({
-      message: expect.stringMatching(/La agenda cambió[\s\S]*No se modificó ningún dato/),
+      message: expect.stringMatching(/No se cambió nada de tu agenda/),
     });
     expect(mockCancel).toHaveBeenCalledWith(scheduled);
     expect(store.getState().events.items).toEqual([]);
@@ -303,13 +319,13 @@ describe('restoreBackup', () => {
     mockCancel.mockRejectedValue(new Error('El SO no pudo cancelar'));
 
     await expect(makeStore().dispatch(restoreBackup()).unwrap()).rejects.toMatchObject({
-      message: expect.stringContaining('SQLite sin espacio'),
+      message: expect.not.stringContaining('SQLite'),
     });
     expect(JSON.parse(pendingSettings.get(PENDING_CANCELLATIONS_KEY)!)).toEqual(['huerfano-1']);
-    expect(confirmAction).toHaveBeenCalledWith('Limpieza de avisos pendiente', expect.any(String), 'Reintentar limpieza');
-    // Repetir restore mientras el SO falla no suma otro juego.
+    expect(confirmAction).toHaveBeenCalledWith('Quedaron avisos por borrar', expect.any(String), 'Reintentar limpieza');
+    // Repetir restore mientras el SO falla no suma otro juego: frena antes de programar.
     await expect(makeStore().dispatch(restoreBackup()).unwrap()).rejects.toMatchObject({
-      message: expect.stringContaining('limpieza de avisos pendiente'),
+      name: 'ReminderCleanupDeclinedError',
     });
     expect(mockSchedule).toHaveBeenCalledTimes(1);
     mockCancel.mockResolvedValue(undefined);

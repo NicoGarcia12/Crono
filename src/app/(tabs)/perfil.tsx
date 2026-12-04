@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AppState,
   Linking,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,6 +16,7 @@ import { describeRestore } from "@/backup/backup";
 import { confirmAction, notify, showError } from "@/components/confirm";
 import { MyBirthdayCard } from "@/components/my-birthday-card";
 import { PhotoPicker } from "@/components/photo-picker";
+import { isReminderCleanupDeclined } from "@/notifications/cancellation-recovery";
 import {
   getNotificationPermissionState,
   remindersAvailable,
@@ -54,8 +54,6 @@ export default function PerfilScreen() {
   );
   const photoUri = useAppSelector((state) => state.settings.photoUri);
   const events = useAppSelector((state) => state.events.items);
-  const eventCount = events.length;
-  const noteCount = useAppSelector((state) => state.notes.items.length);
 
   const myBirthday = events.find((event) => event.isMine === 1);
 
@@ -73,7 +71,7 @@ export default function PerfilScreen() {
    * evento en la agenda, marcado como propio. Desde su detalle —o desde el
    * botón de esta misma tarjeta— se lleva la lista de quién me saludó.
    */
-  const handleSaveMyBirthday = async (isoDate: string) => {
+  const handleSaveMyBirthday = async ({ date, yearUnknown }: { date: string; yearUnknown: 0 | 1 }) => {
     const title = displayName
       ? `Cumpleaños de ${displayName}`
       : "Mi cumpleaños";
@@ -85,7 +83,8 @@ export default function PerfilScreen() {
           data: {
             ...myBirthday,
             title,
-            date: isoDate,
+            date,
+            yearUnknown,
             reminders: myBirthday.reminders,
             tags: myBirthday.tags.map((tag) => tag.name),
           },
@@ -99,7 +98,7 @@ export default function PerfilScreen() {
       addEvent({
         title,
         type: MY_BIRTHDAY_TYPE_KEY,
-        date: isoDate,
+        date,
         time: null,
         description: null,
         contactId: null,
@@ -109,7 +108,7 @@ export default function PerfilScreen() {
         isMine: 1,
         tags: [],
         photoUri: null,
-        yearUnknown: 0,
+        yearUnknown,
       }),
     ).unwrap();
   };
@@ -158,20 +157,21 @@ export default function PerfilScreen() {
       const { title, message } = describeRestore(summary);
       notify(title, message);
     } catch (error) {
-      // Un string es un rechazo de parseBackup (archivo inválido). Cualquier otra
-      // cosa es una falla al restaurar: se muestra su mensaje en vez de culpar al archivo.
+      // «Ahora no» en la limpieza de avisos: ese diálogo ya dijo que no se guarda nada.
+      if (isReminderCleanupDeclined(error)) return;
+      // Un string es un rechazo de parseBackup (archivo inválido), ya escrito para la persona.
       if (typeof error === "string") {
         notify("No se pudo restaurar", error);
         return;
       }
-      console.error("Falló la restauración del backup", error);
-      const detail = (error as { message?: string } | null)?.message;
-      notify(
-        "No se pudo restaurar",
-        detail
-          ? `Error al restaurar: ${detail}`
-          : "Error inesperado al restaurar.",
-      );
+      // El thunk ya armó un mensaje amable (y logueó la causa técnica); el detalle
+      // crudo nunca se muestra: a la consola, que es para quien desarrolla.
+      console.error("Falló la restauración de la copia de seguridad", error);
+      const message =
+        error !== null && typeof error === "object" && "message" in error && typeof error.message === "string"
+          ? error.message
+          : "No se cambió nada de tu agenda: podés volver a intentarlo.";
+      notify("No se pudo restaurar", message);
     }
   };
 
@@ -206,17 +206,6 @@ export default function PerfilScreen() {
           <Ionicons name="pencil" size={16} color={colors.textSubtle} />
         </Pressable>
       )}
-
-      <View style={styles.statsRow}>
-        <View style={styles.statBox}>
-          <Text style={styles.statNumber}>{eventCount}</Text>
-          <Text style={styles.statLabel}>Eventos</Text>
-        </View>
-        <View style={styles.statBox}>
-          <Text style={styles.statNumber}>{noteCount}</Text>
-          <Text style={styles.statLabel}>Notas</Text>
-        </View>
-      </View>
 
       <MyBirthdayCard
         event={myBirthday}
@@ -302,22 +291,16 @@ export default function PerfilScreen() {
       <View style={styles.infoCard}>
         <InfoRow
           icon="lock-closed"
-          text="La app pide la huella, cara o credencial de tu celular al abrirse y al volver después de más de 2 minutos fuera. Sin credencial del sistema, necesitás configurar una para entrar."
+          text="Si tu celular tiene bloqueo (PIN, patrón, huella o cara), Crono lo pide para abrir tu agenda."
         />
-        {Platform.OS === "ios" ? (
-          <InfoRow
-            icon="information-circle"
-            text="Para probar Face ID, usá un development build o la app instalada de Crono: Expo Go en iOS no lo admite."
-          />
-        ) : null}
         <InfoRow
           icon="phone-portrait"
-          text="Tus datos se guardan en este celular (SQLite local) y Crono no los sube a ningún servidor. Lo que exportes o compartas sale del celular, y la copia de seguridad del sistema puede incluir los datos de la app."
+          text="Todo lo que guardás queda en tu celular. Crono no lo sube a internet. Lo que exportás o compartís sí sale del celular."
         />
         {remindersAvailable ? (
           <InfoRow
             icon="notifications"
-            text="Si autorizás las notificaciones, los recordatorios locales pueden avisarte sin internet y con la app cerrada. Igual dependen del permiso y de la configuración del celular: no uses Crono como único aviso para algo importante."
+            text="Si autorizás las notificaciones, Crono te avisa aunque no tengas internet y con la app cerrada. Igual dependen del permiso y de la configuración del celular."
           />
         ) : null}
         {/* Depende del build (Expo Go Android, web): un solo aviso, la causa va al log de arranque. */}
@@ -325,7 +308,7 @@ export default function PerfilScreen() {
           <InfoRow
             icon="warning"
             danger
-            text="Esta versión no programa recordatorios. Las anticipaciones se guardan como referencia."
+            text="Acá Crono no puede mandarte avisos. Lo que elijas en cada evento queda anotado."
           />
         ) : null}
       </View>
@@ -371,9 +354,9 @@ const PERMISSION_COPY: Record<
 
 /**
  * Fila "Avisos" (CRONO44): el permiso de notificaciones ya no se pide al abrir
- * la app, así que quien actualizó o lo negó necesita un lugar para activarlo.
- *  - Se puede pedir → el mismo diálogo explicativo de la bienvenida y el pedido.
- *  - Bloqueado (el SO ya no pregunta) → abre los ajustes del sistema.
+ * la app ni en la bienvenida (se ofrece al guardar el primer evento), así que
+ * quien actualizó, lo negó o todavía no cargó eventos necesita un lugar para activarlo.
+ *  - Se puede pedir → diálogo explicativo "Avisos de tus eventos" y el pedido.
  *  - Concedido → solo informa.
  *
  * 💡 Aprendizaje: el permiso puede cambiar fuera de Crono (en Ajustes), así que
@@ -409,7 +392,11 @@ function NotificationsRow() {
       try {
         await Linking.openSettings();
       } catch (error) {
-        showError("No se pudieron abrir los ajustes", error);
+        showError(
+          "No se pudieron abrir los ajustes",
+          error,
+          "Abrí los ajustes del celular, buscá Crono y permití sus notificaciones.",
+        );
       }
       return;
     }
@@ -566,17 +553,6 @@ const makeStyles = (c: ThemeColors) =>
       paddingVertical: 12,
     },
     saveText: { color: "#fff", fontWeight: "600" },
-    statsRow: { flexDirection: "row", gap: 12, alignSelf: "stretch" },
-    statBox: {
-      flex: 1,
-      backgroundColor: c.surface,
-      borderRadius: 14,
-      padding: 16,
-      alignItems: "center",
-      gap: 2,
-    },
-    statNumber: { fontSize: 26, fontWeight: "700", color: c.primary },
-    statLabel: { fontSize: 13, color: c.textMuted },
     actionCard: {
       flexDirection: "row",
       alignItems: "center",

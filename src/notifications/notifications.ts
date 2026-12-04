@@ -98,7 +98,7 @@ function getNotifications(): NotificationsModule | null {
  * 💡 Aprendizaje: Android agrupa las notificaciones en "canales" que el usuario
  * configura desde Ajustes. Crear el canal es idempotente (llamarlo de nuevo no
  * duplica nada) y, como Crono apunta a Android 13+, no dispara el diálogo del
- * permiso: ese lo pedimos nosotros cuando tiene sentido (después de la bienvenida).
+ * permiso: ese lo pedimos nosotros cuando tiene sentido (al guardar el primer evento).
  * iOS no tiene canales.
  */
 export async function setupNotificationChannel(): Promise<void> {
@@ -172,6 +172,10 @@ export type SchedulableEvent = Pick<
  * Programa TODOS los avisos de un evento (uno por cada anticipación elegida)
  * y devuelve la lista con sus ids de notificación, lista para persistir.
  * En entornos sin notificaciones, los ids quedan en null.
+ *
+ * No mira el permiso a propósito: el SO guarda el aviso igual y recién al
+ * dispararlo decide si lo muestra. Por eso el primer evento (que se guarda
+ * ANTES de preguntar por los avisos) no necesita reprogramarse al conceder.
  */
 export async function scheduleEventReminders(event: SchedulableEvent): Promise<EventReminder[]> {
   const scheduled: EventReminder[] = [];

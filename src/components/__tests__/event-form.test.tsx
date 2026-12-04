@@ -105,18 +105,140 @@ describe('<EventForm />', () => {
     );
   });
 
-  it('en un cumpleaños, escribir la edad fija el año de nacimiento', async () => {
-    const onSubmit = await renderForm();
+  describe('cumpleaños: día y mes, con año y edad opcionales', () => {
+    const anioActual = new Date().getFullYear();
+    const diaYMesDeHoy = todayIso().slice(5);
 
-    await fireEvent.changeText(screen.getByPlaceholderText('Ej: Cumpleaños de mamá'), 'Ana');
-    await fireEvent.press(screen.getByText('Cumpleaños'));
-    await fireEvent.changeText(screen.getByLabelText('Edad que cumple este año'), '30');
-    await fireEvent.press(screen.getByText('Crear evento'));
+    const crearCumpleanos = async () => {
+      const onSubmit = await renderForm();
+      await fireEvent.changeText(screen.getByPlaceholderText('Ej: Cumpleaños de mamá'), 'Ana');
+      await fireEvent.press(screen.getByText('Cumpleaños'));
+      return onSubmit;
+    };
+    const anio = () => screen.getByLabelText('Año de nacimiento');
+    const edad = () => screen.getByLabelText('Edad que cumple este año');
 
-    const añoNacimiento = new Date().getFullYear() - 30;
-    expect(onSubmit.mock.calls[0]?.[0]).toEqual(
-      expect.objectContaining({ date: expect.stringContaining(String(añoNacimiento)) }),
-    );
+    it('no hay switch de "No sé el año": año y edad arrancan vacíos', async () => {
+      await crearCumpleanos();
+
+      expect(screen.queryByLabelText('No sé el año de nacimiento')).toBeNull();
+      expect(screen.queryByRole('switch')).toBeNull();
+      expect(anio()).toHaveDisplayValue('');
+      expect(edad()).toHaveDisplayValue('');
+      expect(screen.getByPlaceholderText('Ej: 1990')).toBeTruthy();
+      expect(screen.getByPlaceholderText('Ej: 35')).toBeTruthy();
+    });
+
+    it('la fecha se elige con día y mes, sin año', async () => {
+      const onSubmit = await crearCumpleanos();
+
+      // El selector de fecha completa (con año) no aparece en un cumpleaños.
+      expect(screen.queryByLabelText('Fecha')).toBeNull();
+      await fireEvent.press(screen.getByLabelText('Día y mes'));
+      await fireEvent.press(screen.getByLabelText('marzo'));
+      await fireEvent.press(screen.getByLabelText('Día 5'));
+
+      expect(screen.getByText('5 de marzo')).toBeTruthy();
+      await fireEvent.press(screen.getByText('Crear evento'));
+      expect(onSubmit.mock.calls[0]?.[0].date).toMatch(/^\d{4}-03-05$/);
+    });
+
+    it('al escribir el año se calcula la edad', async () => {
+      const onSubmit = await crearCumpleanos();
+
+      await fireEvent.changeText(anio(), '1990');
+
+      expect(edad()).toHaveDisplayValue(String(anioActual - 1990));
+      await fireEvent.press(screen.getByText('Crear evento'));
+      expect(onSubmit.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({ date: `1990-${diaYMesDeHoy}`, yearUnknown: 0 }),
+      );
+    });
+
+    it('al escribir la edad se calcula el año', async () => {
+      const onSubmit = await crearCumpleanos();
+
+      await fireEvent.changeText(edad(), '30');
+
+      expect(anio()).toHaveDisplayValue(String(anioActual - 30));
+      await fireEvent.press(screen.getByText('Crear evento'));
+      expect(onSubmit.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({ date: `${anioActual - 30}-${diaYMesDeHoy}`, yearUnknown: 0 }),
+      );
+    });
+
+    it('manda el último campo modificado', async () => {
+      const onSubmit = await crearCumpleanos();
+
+      await fireEvent.changeText(anio(), '1990');
+      await fireEvent.changeText(edad(), '40');
+      expect(anio()).toHaveDisplayValue(String(anioActual - 40));
+
+      await fireEvent.changeText(anio(), '2000');
+      expect(edad()).toHaveDisplayValue(String(anioActual - 2000));
+
+      await fireEvent.press(screen.getByText('Crear evento'));
+      expect(onSubmit.mock.calls[0]?.[0].date).toBe(`2000-${diaYMesDeHoy}`);
+    });
+
+    it('al borrar un campo, el otro también se vacía', async () => {
+      await crearCumpleanos();
+
+      await fireEvent.changeText(anio(), '1990');
+      await fireEvent.changeText(anio(), '');
+      expect(edad()).toHaveDisplayValue('');
+
+      await fireEvent.changeText(edad(), '30');
+      await fireEvent.changeText(edad(), '');
+      expect(anio()).toHaveDisplayValue('');
+    });
+
+    it('con los dos vacíos se guarda sin año', async () => {
+      const onSubmit = await crearCumpleanos();
+
+      await fireEvent.press(screen.getByText('Crear evento'));
+
+      expect(onSubmit.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({ date: todayIso(), yearUnknown: 1 }),
+      );
+    });
+
+    it('no deja guardar un año o una edad imposibles', async () => {
+      const onSubmit = await crearCumpleanos();
+
+      await fireEvent.changeText(anio(), '1800');
+      await fireEvent.press(screen.getByText('Crear evento'));
+      expect(screen.getByText(`El año de nacimiento tiene que estar entre 1900 y ${anioActual}.`)).toBeTruthy();
+
+      await fireEvent.changeText(edad(), '200');
+      await fireEvent.press(screen.getByText('Crear evento'));
+      expect(screen.getByText('La edad tiene que estar entre 0 y 130.')).toBeTruthy();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('un cumpleaños existente abre con su año y su edad', async () => {
+      const onSubmit = jest.fn();
+      await renderWithStore(<EventForm initial={miCumple} submitLabel="Guardar" onSubmit={onSubmit} />);
+
+      expect(screen.getByText('8 de agosto')).toBeTruthy();
+      expect(anio()).toHaveDisplayValue('1990');
+      expect(edad()).toHaveDisplayValue(String(anioActual - 1990));
+
+      await fireEvent.press(screen.getByText('Guardar'));
+      expect(onSubmit.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ date: '1990-08-08', yearUnknown: 0 }));
+    });
+
+    it('un cumpleaños guardado sin año abre con año y edad vacíos', async () => {
+      const onSubmit = jest.fn();
+      const sinAnio: EventItem = { ...miCumple, isMine: 0, date: '2025-08-08', yearUnknown: 1 };
+      await renderWithStore(<EventForm initial={sinAnio} submitLabel="Guardar" onSubmit={onSubmit} />);
+
+      expect(anio()).toHaveDisplayValue('');
+      expect(edad()).toHaveDisplayValue('');
+
+      await fireEvent.press(screen.getByText('Guardar'));
+      expect(onSubmit.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ date: '2025-08-08', yearUnknown: 1 }));
+    });
   });
 
   it('mi cumpleaños se marca desde el perfil, no en el formulario', async () => {
@@ -178,22 +300,10 @@ describe('<EventForm />', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('en un cumpleaños se puede marcar que no se sabe el año: oculta la edad', async () => {
-    const onSubmit = await renderForm();
-
-    await fireEvent.changeText(screen.getByPlaceholderText('Ej: Cumpleaños de mamá'), 'Ana');
-    await fireEvent.press(screen.getByText('Cumpleaños'));
-    await fireEvent(screen.getByLabelText('No sé el año de nacimiento'), 'valueChange', true);
-
-    expect(screen.queryByLabelText('Edad que cumple este año')).toBeNull();
-    await fireEvent.press(screen.getByText('Crear evento'));
-    expect(onSubmit.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ yearUnknown: 1 }));
-  });
-
   it('el aniversario es una conmemoración: sin teléfono ni edad', async () => {
     await renderForm();
 
-    await fireEvent.press(screen.getByText('Aniversario'));
+    await fireEvent.press(screen.getByText('Fecha especial'));
 
     expect(screen.queryByLabelText('Teléfono')).toBeNull();
     expect(screen.queryByLabelText('Edad que cumple este año')).toBeNull();
@@ -309,14 +419,15 @@ describe('<EventForm />', () => {
       });
 
       await fireEvent.press(screen.getByText('Guardar'));
-      expect(screen.getByText('No se pudo guardar: SQLite sin espacio')).toBeTruthy();
+      expect(screen.getByText('No se pudo guardar el evento. Lo que cargaste sigue acá: volvé a intentarlo.')).toBeTruthy();
+      expect(screen.queryByText(/SQLite/)).toBeNull();
       expect(screen.getByDisplayValue('0')).toBeTruthy();
       await fireEvent.press(screen.getByText('Guardar'));
 
       expect(onSubmit).toHaveBeenCalledTimes(2);
       expect(onSubmit.mock.calls[1]).toEqual(onSubmit.mock.calls[0]);
       expect(onSubmit.mock.calls[1][0].fieldValues).toEqual({ 1: '["Agua"]', 3: '0' });
-      expect(screen.queryByText('No se pudo guardar: SQLite sin espacio')).toBeNull();
+      expect(screen.queryByText(/No se pudo guardar el evento/)).toBeNull();
     });
 
     it('conserva capacidades válidas y campos de base y tipo en un tipo propio', async () => {

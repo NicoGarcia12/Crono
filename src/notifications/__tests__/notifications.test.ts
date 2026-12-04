@@ -68,6 +68,22 @@ describe('scheduleEventReminders', () => {
     expect(mockCancelScheduledNotificationAsync).toHaveBeenCalledWith('notif-mes');
   });
 
+  /**
+   * El permiso se pide recién DESPUÉS de guardar el primer evento, así que sus
+   * avisos se programan antes de que exista la respuesta. Programar no depende
+   * del permiso (el SO decide al dispararlos si los muestra): si lo hiciera,
+   * habría que reprogramar ese evento al concederlo.
+   */
+  it('programa los avisos aunque el permiso todavía no se haya decidido', async () => {
+    mockGetPermissionsAsync.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
+    mockScheduleNotificationAsync.mockResolvedValueOnce('notif-mes').mockResolvedValueOnce('notif-dia');
+
+    const scheduled = await scheduleEventReminders(evento);
+
+    expect(scheduled.map((r) => r.notificationId)).toEqual(['notif-mes', 'notif-dia']);
+    expect(mockGetPermissionsAsync).not.toHaveBeenCalled();
+  });
+
   it.each([
     { from: new Date(2027, 1, 27), time: '10:00', day: 28, previousDay: 27, hour: 10 },
     { from: new Date(2027, 1, 28, 9, 59), time: '10:00', day: 28, previousDay: 27, hour: 10 },
@@ -150,7 +166,7 @@ describe('cancelReminders', () => {
 /**
  * CRONO44: el canal Android se sigue creando en el arranque (instalaciones
  * existentes no pierden avisos), pero el permiso ya no se pide ahí sino
- * después de la bienvenida. Por eso son dos funciones separadas.
+ * al guardar el primer evento. Por eso son dos funciones separadas.
  */
 describe('setupNotificationChannel', () => {
   const originalOS = Platform.OS;

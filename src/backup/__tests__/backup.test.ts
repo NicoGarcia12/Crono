@@ -6,6 +6,7 @@ import {
   greetingKey,
   matchBackupEvents,
   matchExisting,
+  noteKey,
   parseBackup,
   serializeBackup,
   type BackupSnapshot,
@@ -33,6 +34,7 @@ const evento = (over: Partial<EventItem> & { id: number }): EventItem => ({
 const nota = (over: Partial<Note> & { id: number }): Note => ({
   title: 'Lista del súper',
   content: 'Pan, leche',
+  date: null,
   createdAt: '2026-07-01T10:00:00.000Z',
   updatedAt: '2026-07-01T10:00:00.000Z',
   ...over,
@@ -64,7 +66,7 @@ describe('buildBackup', () => {
     const backup = buildBackup(
       snapshot({
         events: [evento({ id: 1, tags: [{ id: 5, name: 'familia' }], photoUri: 'file:///foto.jpg' })],
-        notes: [nota({ id: 9 })],
+        notes: [nota({ id: 9 }), nota({ id: 10, title: 'Llevar la torta', content: '', date: '2026-12-03' })],
       }),
       NOW,
     );
@@ -93,7 +95,10 @@ describe('buildBackup', () => {
           yearUnknown: 0,
         },
       ],
-      notes: [{ title: 'Lista del súper', content: 'Pan, leche' }],
+      notes: [
+        { title: 'Lista del súper', content: 'Pan, leche', date: null },
+        { title: 'Llevar la torta', content: '', date: '2026-12-03' }, // el día de la nota viaja
+      ],
       greetings: [],
       greetingsSent: [],
       typeConfig: { bases: [], types: [], builtinTypes: [] },
@@ -208,14 +213,14 @@ describe('contrato de versiones', () => {
   it.each([3, 99])('rechaza la versión futura %s con un mensaje accionable', (formatVersion) => {
     expect(parseBackup(JSON.stringify({ app: 'crono', formatVersion, events: [evento1], notes: [] }))).toEqual({
       ok: false,
-      error: 'El backup viene de una versión más nueva de Crono. Actualizá la app.',
+      error: 'Esa copia de seguridad es de una versión más nueva de Crono. Actualizá la app y probá de nuevo.',
     });
   });
 
   it.each([0, -1, 1.5, '2', null])('rechaza una versión que no es un entero soportado: %j', (formatVersion) => {
     expect(parseBackup(JSON.stringify({ app: 'crono', formatVersion, events: [evento1], notes: [] }))).toEqual({
       ok: false,
-      error: 'El backup no declara una versión de formato válida.',
+      error: 'No se pudo leer esa copia de seguridad. Probá con otro archivo.',
     });
   });
 
@@ -307,11 +312,11 @@ describe('parseBackup', () => {
   });
 
   it('rechaza un archivo que no es JSON', () => {
-    expect(parseBackup('esto no es json')).toEqual({ ok: false, error: 'El archivo no es un backup válido de Crono.' });
+    expect(parseBackup('esto no es json')).toEqual({ ok: false, error: 'Ese archivo no es una copia de seguridad de Crono.' });
   });
 
   it('rechaza un JSON que no es un backup de Crono', () => {
-    expect(parseBackup(JSON.stringify({ hola: 'mundo' }))).toEqual({ ok: false, error: 'El archivo no es un backup de Crono.' });
+    expect(parseBackup(JSON.stringify({ hola: 'mundo' }))).toEqual({ ok: false, error: 'Ese archivo no es una copia de seguridad de Crono.' });
   });
 
   it('descarta los eventos corruptos, conserva los válidos y cuenta lo descartado', () => {
@@ -410,14 +415,14 @@ describe('parseBackup', () => {
   it('rechaza un backup vacío', () => {
     expect(parseBackup(JSON.stringify({ app: 'crono', formatVersion: 1, events: [], notes: [] }))).toEqual({
       ok: false,
-      error: 'El backup no tiene eventos ni notas para restaurar.',
+      error: 'La copia de seguridad está vacía: no tiene eventos ni notas para restaurar.',
     });
   });
 
   it('un backup con puros datos dañados lo dice en vez de parecer vacío', () => {
     const result = parseBackup(JSON.stringify({ app: 'crono', formatVersion: 2, events: [{ title: '' }], notes: [] }));
 
-    expect(result).toEqual({ ok: false, error: 'El backup no tiene datos válidos para restaurar (1 elementos dañados).' });
+    expect(result).toEqual({ ok: false, error: 'La copia de seguridad está dañada y no se pudo recuperar nada.' });
   });
 
   it('lee los saludos y las marcas de "ya lo saludé" de v2, y descarta los inválidos', () => {
@@ -443,6 +448,28 @@ describe('parseBackup', () => {
     ]);
     expect(result.ok && result.backup.greetingsSent).toEqual([{ year: 2024, eventRef: 'e1', greeted: 1 }]);
     expect(result.ok && result.discarded).toMatchObject({ greetings: 1, greetingsSent: 1 });
+  });
+
+  it('lee el día de cada nota; las copias anteriores sin día quedan como notas generales', () => {
+    const raw = (formatVersion: number) => JSON.stringify({
+      app: 'crono', formatVersion, events: [],
+      notes: [
+        { title: 'Del día', content: '', date: '2026-12-03' },
+        { title: 'Copia vieja', content: 'sin campo date' },
+        { title: 'Día roto', content: '', date: 'el martes' },
+      ],
+    });
+
+    for (const version of [1, 2]) {
+      const result = parseBackup(raw(version));
+      // Una fecha ilegible no se inventa ni hace perder la nota: queda general.
+      expect(result.ok && result.backup.notes).toEqual([
+        { title: 'Del día', content: '', date: '2026-12-03' },
+        { title: 'Copia vieja', content: 'sin campo date', date: null },
+        { title: 'Día roto', content: '', date: null },
+      ]);
+      expect(result.ok && result.discarded.notes).toBe(0);
+    }
   });
 });
 
@@ -490,6 +517,14 @@ describe('emparejamiento con lo que ya existe', () => {
     expect(greetingKey({ year: 2025, name: ' Carla ', phone: null })).toBe(greetingKey({ year: 2025, name: 'carla', phone: '' }));
     expect(greetingKey({ year: 2025, name: 'Carla', phone: null })).not.toBe(greetingKey({ year: 2024, name: 'Carla', phone: null }));
   });
+
+  it('una nota es la misma si coinciden título, contenido y día', () => {
+    const general = { title: 'Pan', content: 'x', date: null };
+    expect(noteKey(general)).toBe(noteKey({ ...general, title: ' pan ' }));
+    // La misma nota en dos días distintos (o sin día) son notas distintas.
+    expect(noteKey(general)).not.toBe(noteKey({ ...general, date: '2026-12-03' }));
+    expect(noteKey({ ...general, date: '2026-12-03' })).not.toBe(noteKey({ ...general, date: '2026-12-04' }));
+  });
 });
 
 describe('describeRestore', () => {
@@ -517,7 +552,8 @@ describe('describeRestore', () => {
     expect(message).toContain('2 elementos dañados del archivo se descartaron.');
     expect(message).toContain('1 valor de campo no se pudo restaurar');
     expect(message).toContain('mi cumpleaños');
-    expect(message).toContain('formato anterior');
+    expect(message).toContain('versión anterior de Crono');
+    expect(message).not.toMatch(/formato|backup|SQLite/i);
     expect(message).toContain('cerrá y volvé a abrir Crono');
   });
 });

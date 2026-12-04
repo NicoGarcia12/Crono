@@ -4,8 +4,9 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Platform } from "react-native";
 
 import PerfilScreen from "@/app/(tabs)/perfil";
-import { confirmAction, showError } from "@/components/confirm";
+import { confirmAction, notify, showError } from "@/components/confirm";
 import { setSetting } from "@/db/settings-repo";
+import { ReminderCleanupDeclinedError } from "@/notifications/cancellation-recovery";
 import { reportUnavailable } from "@/platform/runtime";
 import { createTestStore, renderWithStore, type TestStore } from "@/test-utils";
 
@@ -24,6 +25,7 @@ const mockPush = jest.fn<void, [string]>();
 const mockNavigate = jest.fn<void, [string]>();
 const mockReplace = jest.fn<void, [string]>();
 const mockExport = jest.fn<Promise<void>, []>();
+const mockRestore = jest.fn<Promise<null>, []>();
 /** Simula el entorno: true = app instalada (hay agenda de contactos), false = web. */
 let mockContactsAvailable = true;
 
@@ -61,7 +63,7 @@ jest.mock("@/store/backup-slice", () => {
     jest.requireActual<typeof Toolkit>("@reduxjs/toolkit");
   return {
     exportBackup: createAsyncThunk("backup/export", () => mockExport()),
-    restoreBackup: createAsyncThunk("backup/restore", async () => null),
+    restoreBackup: createAsyncThunk("backup/restore", () => mockRestore()),
   };
 });
 // Piezas del perfil ajenas a estos casos (selector de fotos y fecha nativa).
@@ -96,6 +98,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockContactsAvailable = true;
   mockExport.mockResolvedValue(undefined);
+  mockRestore.mockResolvedValue(null);
   mockSetSetting.mockResolvedValue(undefined);
 });
 
@@ -218,5 +221,72 @@ describe("<PerfilScreen /> cargar cumpleaños de contactos", () => {
 
     expect(mockPush).not.toHaveBeenCalled();
     expect(mockReportUnavailable).toHaveBeenCalledWith("contacts", "No se pudo importar");
+  });
+});
+
+/** Lenguaje para gente no técnica: nada de jerga de desarrollo en el Perfil. */
+describe("<PerfilScreen /> textos sin tecnicismos", () => {
+  it("no muestra el contador de Eventos y Notas", async () => {
+    await renderPerfil();
+
+    expect(screen.queryByText("Eventos")).toBeNull();
+    expect(screen.queryByText("Notas")).toBeNull();
+  });
+
+  it("explica dónde quedan los datos en lenguaje natural", async () => {
+    await renderPerfil();
+
+    expect(
+      screen.getByText(/Todo lo que guardás queda en tu celular\. Crono no lo sube a internet\./),
+    ).toBeTruthy();
+    expect(screen.queryByText(/SQLite|servidor|backup|copia de seguridad del sistema/)).toBeNull();
+  });
+
+  it("no dice que no uses Crono como único aviso", async () => {
+    await renderPerfil();
+
+    expect(screen.queryByText(/único aviso|único recordatorio/)).toBeNull();
+  });
+
+  it("en iOS no habla de Face ID, development build ni Expo Go", async () => {
+    Platform.OS = "ios";
+    await renderPerfil();
+
+    expect(screen.queryByText(/Face ID|development build|Expo Go/)).toBeNull();
+  });
+
+  it("si restaurar falla, muestra un mensaje amable y el detalle va a la consola", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const falla = new Error("No se pudo restaurar la copia. No se cambió nada de tu agenda: podés volver a intentarlo.", {
+      cause: new Error("SQLITE_FULL: database or disk is full"),
+    });
+    mockRestore.mockRejectedValue(falla);
+    await renderPerfil();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Restaurar desde un archivo" }));
+
+    await waitFor(() => expect(notify).toHaveBeenCalled());
+    const [titulo, mensaje] = jest.mocked(notify).mock.calls[0];
+    expect(titulo).toBe("No se pudo restaurar");
+    expect(mensaje).toBe(falla.message);
+    expect(mensaje).not.toMatch(/SQLITE|Error al restaurar/i);
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it("si se eligió «Ahora no» en la limpieza de avisos, no encadena otro diálogo", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    mockRestore.mockRejectedValue(new ReminderCleanupDeclinedError());
+    await renderPerfil();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Restaurar desde un archivo" }));
+
+    await waitFor(() => expect(mockRestore).toHaveBeenCalled());
+    // El rechazo del thunk llega en otra vuelta del event loop: recién ahí se sabe que no hubo aviso.
+    const flushed = Promise.withResolvers<void>();
+    setTimeout(flushed.resolve, 0);
+    await flushed.promise;
+    expect(notify).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });

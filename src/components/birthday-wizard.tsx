@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { DateField } from '@/components/date-time-field';
-import type { ContactCandidate } from '@/contacts/birthday-import';
+import { BirthdayFields } from '@/components/birthday-fields';
+import type { BirthdayChoice, ContactCandidate } from '@/contacts/birthday-import';
+import { birthYearInputFrom, resolveBirthday } from '@/utils/birth-year';
 import { todayIso } from '@/utils/dates';
 import type { ThemeColors } from '@/theme/theme';
 import { useThemeColors } from '@/theme/use-theme';
@@ -11,26 +12,20 @@ import { useThemeColors } from '@/theme/use-theme';
 /**
  * Asistente que recorre los contactos elegidos de a uno y les pone la fecha
  * de cumpleaños. Si el contacto ya la traía de la agenda del celular, viene
- * precargada y alcanza con confirmar.
+ * precargada y alcanza con confirmar. Día/mes, año y edad se cargan igual que
+ * en el formulario de eventos (`BirthdayFields`).
  */
-
-export interface BirthdayWizardEntry {
-  candidate: ContactCandidate;
-  date: string;
-  /** Nombre con el que se guarda el evento; por defecto el del contacto, pero es editable. */
-  name: string;
-}
 
 interface BirthdayWizardProps {
   candidates: ContactCandidate[];
   saving?: boolean;
-  /** Se llama al terminar, con la fecha y el nombre elegidos para cada contacto (los salteados no vienen). */
-  onFinish: (entries: BirthdayWizardEntry[]) => void;
+  /** Se llama al terminar, con lo elegido para cada contacto (los salteados no vienen). */
+  onFinish: (entries: BirthdayChoice[]) => void;
 }
 
 export function BirthdayWizard({ candidates, saving, onFinish }: BirthdayWizardProps) {
   const [index, setIndex] = useState(0);
-  const [entries, setEntries] = useState<BirthdayWizardEntry[]>([]);
+  const [entries, setEntries] = useState<BirthdayChoice[]>([]);
 
   const current = candidates[index];
   if (!current) return null;
@@ -54,7 +49,7 @@ export function BirthdayWizard({ candidates, saving, onFinish }: BirthdayWizardP
       saving={saving}
       isLast={index + 1 === candidates.length}
       onSkip={() => advance(entries)}
-      onSave={(date, name) => advance([...entries, { candidate: current, date, name }])}
+      onSave={(choice) => advance([...entries, { candidate: current, ...choice }])}
     />
   );
 }
@@ -65,18 +60,24 @@ interface ContactStepProps {
   saving?: boolean;
   isLast: boolean;
   onSkip: () => void;
-  onSave: (date: string, name: string) => void;
+  onSave: (choice: Omit<BirthdayChoice, 'candidate'>) => void;
 }
 
 function ContactStep({ candidate, progress, saving, isLast, onSkip, onSave }: ContactStepProps) {
   const colors = useThemeColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [date, setDate] = useState(candidate.suggestedDate ?? todayIso());
+  // Si el celular no guardaba el año, arranca sin año (el de la fecha es de relleno).
+  const [birthYear, setBirthYear] = useState(() =>
+    birthYearInputFrom({ date, yearUnknown: candidate.suggestedHasYear ? 0 : 1 }),
+  );
   const [name, setName] = useState(candidate.name);
-  const canSave = name.trim().length > 0;
+  const birthday = resolveBirthday(date, birthYear);
+  const canSave = name.trim().length > 0 && birthday.ok;
 
   return (
-    <View style={styles.container}>
+    // Con año y edad el paso es más alto: scrollea para que el teclado no tape los botones.
+    <ScrollView style={styles.screen} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <Text style={styles.progress}>{progress}</Text>
 
       <View style={styles.card}>
@@ -87,7 +88,7 @@ function ContactStep({ candidate, progress, saving, isLast, onSkip, onSave }: Co
           style={styles.nameInput}
           value={name}
           onChangeText={setName}
-          placeholder="Nombre"
+          placeholder="Ej: Juan"
           placeholderTextColor={colors.textSubtle}
           accessibilityLabel="Nombre con el que se guarda el cumpleaños"
         />
@@ -95,12 +96,12 @@ function ContactStep({ candidate, progress, saving, isLast, onSkip, onSave }: Co
       </View>
 
       <Text style={styles.label}>¿Cuándo cumple años?</Text>
-      <DateField value={date} onChange={setDate} />
+      <BirthdayFields date={date} onDateChange={setDate} birthYear={birthYear} onBirthYearChange={setBirthYear} />
       {candidate.suggestedDate ? (
         <Text style={styles.hint}>
           {candidate.suggestedHasYear
             ? 'Fecha tomada de tus contactos.'
-            : 'Tus contactos no guardan el año: revisá la fecha si querés que muestre la edad.'}
+            : 'Tus contactos no guardan el año: si lo sabés, cargá el año o la edad.'}
         </Text>
       ) : (
         <Text style={styles.hint}>Este contacto no tiene cumpleaños guardado en el celular.</Text>
@@ -118,20 +119,23 @@ function ContactStep({ candidate, progress, saving, isLast, onSkip, onSave }: Co
         <Pressable
           style={[styles.saveButton, (saving || !canSave) && styles.saveDisabled]}
           disabled={saving || !canSave}
-          onPress={() => onSave(date, name.trim())}
+          onPress={() => {
+            if (birthday.ok) onSave({ date: birthday.date, yearUnknown: birthday.yearUnknown, name: name.trim() });
+          }}
         >
           <Text style={styles.saveText}>
             {saving ? 'Guardando…' : isLast ? 'Guardar y terminar' : 'Guardar y siguiente'}
           </Text>
         </Pressable>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
-  container: { flex: 1, padding: 20, gap: 10, backgroundColor: c.background },
+  screen: { flex: 1, backgroundColor: c.background },
+  container: { flexGrow: 1, padding: 20, gap: 10 },
   progress: { fontSize: 13, color: c.textSubtle, textAlign: 'center' },
   card: {
     alignItems: 'center',

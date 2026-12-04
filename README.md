@@ -23,7 +23,8 @@ Funciona en **Android**, **iOS** y también en el **navegador** (con algunas lim
 ### Calendario
 
 - Pestaña **Calendario** con vista **mensual** y **semanal**, navegable hacia atrás y adelante.
-- Marca los días con eventos y muestra los cumpleaños y aniversarios del mes.
+- Marca los días con eventos (un punto de color por tipo) y, con un iconito de hoja, los días que tienen una nota; además muestra los cumpleaños y aniversarios del mes.
+- Al tocar un día se ven sus notas y sus eventos, y con **Agregar nota** se anota algo para ese día.
 
 ### Tipos de evento
 
@@ -48,6 +49,7 @@ Funciona en **Android**, **iOS** y también en el **navegador** (con algunas lim
 
 ### Cumpleaños
 
+- En los tipos con **Edad**, la fecha se elige con **día y mes**. **Año de nacimiento** y **Edad** (la que cumple este año) son opcionales: al completar uno se calcula el otro y manda el último que tocaste. Si los dejás vacíos, se guarda sin año y no se muestra la edad. Lo mismo vale para el asistente de contactos y **Mi cumpleaños**.
 - **Importar cumpleaños desde los contactos** del celular: lista los contactos con teléfono de tu cuenta de Google (Android) o iCloud/Google (iOS), permite editar el nombre antes de guardar y marca los que ya están cargados.
 - Botón **Saludar por WhatsApp** en cumpleaños y aniversarios.
 - **Ideas de regalo** por persona.
@@ -57,20 +59,22 @@ Funciona en **Android**, **iOS** y también en el **navegador** (con algunas lim
 - Nombre y **foto de perfil** del usuario (se pide el nombre en el primer uso).
 - Botón **?** para volver a ver el recorrido guiado de la app.
 - **Avisos** (solo donde hay recordatorios): muestra si el permiso de notificaciones está activado, si todavía se puede pedir o si quedó bloqueado en los ajustes del sistema. Tocándola se activan los avisos: explica para qué sirven y pide el permiso, o abre los ajustes del celular si el sistema ya no deja preguntar. Se actualiza al volver a la pantalla o a la app.
-- **Mi cumpleaños**: muestra qué edad cumplís este año y la lista **¿Quién me saludó?**, que junta las personas de tu agenda y las que anotes a mano. Arranca limpia cada año sin borrar los anteriores.
-- **Modo oscuro**: automático (sigue al sistema), claro u oscuro.
+- **Mi cumpleaños**: se carga con día y mes, y opcionalmente el año o la edad; si tiene año muestra qué edad cumplís este año. También da acceso a la lista **¿Quién me saludó?**, que junta las personas de tu agenda y las que anotes a mano. Arranca limpia cada año sin borrar los anteriores.
+- **Modo oscuro**: automático (sigue al sistema), claro u oscuro. En Android/iOS la elección también aplica a los selectores nativos de fecha y hora.
 - **Copia de seguridad**: exporta desde SQLite el nombre de perfil, los eventos (con sus avisos, etiquetas y campos), las notas, los tipos propios y las personalizaciones de los tipos de fábrica, los saludos de todos los años y las marcas **¿Ya lo saludé?**. Al restaurar agrega lo que falta sin pisar los datos locales coincidentes. Las fotos y las ideas de regalo no viajan en el backup. El archivo es legible y no tiene contraseña: antes de exportar, la app avisa que cualquiera que lo tenga puede leerlo y pide confirmación.
 - Acceso al editor de **Tipos de evento**.
 
 ### Notas
 
 - Pestaña **Notas** para apuntes rápidos, con crear, editar y borrar.
+- Una nota puede ser **general** o de **un día**: al crearla o editarla se elige un día de forma opcional (y se puede quitar). Las de un día muestran su fecha en la lista y aparecen en ese día del Calendario.
+- La pantalla tiene dos pestañas: **Generales** (notas sin día) y **Por día**, filtrada por mes con la misma barra del Calendario (flechas **Mes anterior** / **Mes siguiente**, que cruzan de año). La búsqueda aplica sobre la pestaña activa y el **+** en Por día propone hoy o el día 1 del mes elegido.
 
 ### Seguridad y privacidad
 
 - En Android/iOS, la app se **bloquea** con la credencial del teléfono. Si la dejás en segundo plano más de **2 minutos**, se vuelve a bloquear. En web la pantalla de bloqueo es la misma, pero **Desbloquear** sigue de largo (no hay credencial del sistema) y lo anota en consola.
 - Los datos viven en una base **SQLite local**, del dispositivo o navegador actual; Crono no los manda a ningún servidor. Lo que exportes o compartas sale del dispositivo, y en Android/iOS la copia de seguridad del sistema puede incluir los datos de la app (en Android, `android.allowBackup` queda en su valor por defecto de Expo, `true`).
-- Donde hay recordatorios (Android/iOS, salvo Expo Go Android), el permiso de notificaciones se pide después de la bienvenida (al tocar **Empezar**), tras un aviso que explica para qué sirven; ya no se pide al abrir la app. Quien actualiza conserva el permiso que haya dado antes, y cualquiera puede activarlos después desde **Perfil → Avisos**. Si lo negás, la app funciona igual sin avisos. Los avisos dependen del permiso y de la configuración del sistema: no conviene usar Crono como único recordatorio para algo importante.
+- Donde hay recordatorios (Android/iOS, salvo Expo Go Android), el permiso de notificaciones ya no se pide al abrir la app ni en la bienvenida: se ofrece una sola vez, al guardar tu **primer evento** (alta manual con **+** o carga de cumpleaños desde contactos), con un aviso que explica para qué sirven y después el pedido del celular. Si ya lo habías aceptado o rechazado, no se vuelve a preguntar. Quien actualiza conserva el permiso que haya dado antes, y cualquiera puede activarlos cuando quiera desde **Perfil → Avisos** (también sin haber cargado eventos). Si lo negás, la app funciona igual sin avisos. Los avisos de ese primer evento se programan al guardarlo, sin esperar la respuesta: programar no depende del permiso, que el sistema mira recién al mostrarlos. Los avisos dependen del permiso y de la configuración del sistema: no conviene usar Crono como único recordatorio para algo importante.
 - Los demás permisos (contactos, fotos, cámara) se piden solo cuando usás la función que los necesita.
 
 ---
@@ -224,11 +228,11 @@ Las escrituras de `settings`, incluida la limpieza pendiente, usan una transacci
 
 SQLite y el SO no comparten rollback: #39 no incorpora un journal ante cierre abrupto entre programar y persistir, ni barre avisos huérfanos históricos (#30). El trigger anual nativo fija un mes y día; no se garantiza la alternancia 28/2–29/2. El harness valida SQLite y el validador JavaScript de Expo con un scheduler sustituido, no entrega real, permisos ni reinicio del SO; eso requiere una candidata Android.
 
-**Backup (#41)**: exportar toma un snapshot consistente directamente de SQLite, incluso si abrís Perfil sin haber visitado las otras pantallas. El formato 2 conserva los vínculos de los saludos y las marcas anuales con sus eventos mediante referencias del archivo; declara `excludes: ["photos", "giftIdeas"]`. El lector sigue aceptando formato 1, sin atribuirle vínculos ni marcas que ese formato no incluía.
+**Backup (#41)**: exportar toma un snapshot consistente directamente de SQLite, incluso si abrís Perfil sin haber visitado las otras pantallas. El formato 2 conserva los vínculos de los saludos y las marcas anuales con sus eventos mediante referencias del archivo; declara `excludes: ["photos", "giftIdeas"]`. Cada nota viaja con su día (`date`, o `null` si es general); las copias que no traen ese campo restauran sus notas como generales. El lector sigue aceptando formato 1, sin atribuirle vínculos ni marcas que ese formato no incluía.
 
 La restauración confirma todos sus datos en una única transacción SQLite y recarga Redux después del commit. La unidad de trabajo es dueña de la transacción; sus helpers usan el mismo ejecutor, sin abrir un `BEGIN` anidado. Comparte la cola de escrituras con eventos, catálogos, notas, perfil, saludos e ideas de regalo, tanto para la conexión principal como para la exclusiva. Un fallo revierte SQLite; los avisos nuevos se compensan por separado, con la recuperación de limpieza pendiente de #39, no con un rollback del SO. El resultado informa agregados, omitidos, descartes y vínculos o campos no recuperados.
 
-Reimportar el mismo archivo es idempotente mientras se mantengan las claves de identidad: título/tipo/fecha para eventos, título/contenido para notas y año/nombre/teléfono para saludos; las marcas enlazadas se reconocen por evento/año. Se conservan los datos locales coincidentes, las personalizaciones locales de tipos, el nombre ya cargado y la marca de cumpleaños propio. Si cambiás una clave de identidad, otra importación puede agregar el original: no hay identidad global por UUID. Los vínculos v2 se resuelven también contra eventos ya existentes; si falta el evento, el saludo queda como invitado y la marca sin vínculo se omite. Las fotos y las ideas de regalo locales no se modifican.
+Reimportar el mismo archivo es idempotente mientras se mantengan las claves de identidad: título/tipo/fecha para eventos, título/contenido/día para notas y año/nombre/teléfono para saludos; las marcas enlazadas se reconocen por evento/año. Se conservan los datos locales coincidentes, las personalizaciones locales de tipos, el nombre ya cargado y la marca de cumpleaños propio. Si cambiás una clave de identidad, otra importación puede agregar el original: no hay identidad global por UUID. Los vínculos v2 se resuelven también contra eventos ya existentes; si falta el evento, el saludo queda como invitado y la marca sin vínculo se omite. Las fotos y las ideas de regalo locales no se modifican.
 
 ### Decisiones de diseño
 

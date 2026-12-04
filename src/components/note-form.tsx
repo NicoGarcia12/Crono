@@ -1,25 +1,31 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { errorMessage } from '@/components/confirm';
+import { DateField } from '@/components/date-time-field';
 import type { NewNote, Note } from '@/types';
 import type { ThemeColors } from '@/theme/theme';
 import { useThemeColors } from '@/theme/use-theme';
+import { todayIso } from '@/utils/dates';
 
 /** Formulario de nota, compartido entre crear y editar. */
 interface NoteFormProps {
   initial?: Note;
+  /** Día con el que arranca una nota nueva (ej. el elegido en el Calendario). Sin él, arranca general. */
+  initialDate?: string | null;
   submitLabel: string;
   disabled?: boolean;
   onSubmit: (data: NewNote) => Promise<void>;
 }
 
-export function NoteForm({ initial, submitLabel, disabled = false, onSubmit }: NoteFormProps) {
+export function NoteForm({ initial, initialDate = null, submitLabel, disabled = false, onSubmit }: NoteFormProps) {
   const colors = useThemeColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [title, setTitle] = useState(initial?.title ?? '');
   const [content, setContent] = useState(initial?.content ?? '');
+  // null = nota general (sin día). El día es opcional: se elige o se quita acá mismo.
+  const [date, setDate] = useState<string | null>(initial ? initial.date : initialDate);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const submitting = useRef(false);
@@ -34,10 +40,12 @@ export function NoteForm({ initial, submitLabel, disabled = false, onSubmit }: N
     setSaving(true);
     setSubmitError(null);
     try {
-      await onSubmit({ title: title.trim(), content: content.trim() });
+      await onSubmit({ title: title.trim(), content: content.trim(), date });
       // El caller navega al confirmar: mantenemos la traba hasta desmontar.
     } catch (error: unknown) {
-      setSubmitError(`No se pudo guardar: ${errorMessage(error)}. Tu texto sigue acá; volvé a tocar «${submitLabel}» para reintentar.`);
+      // La persona ve qué pasó y qué hacer; el error técnico queda en la consola.
+      console.error('No se pudo guardar la nota', error);
+      setSubmitError(`No se pudo guardar la nota. Tu texto sigue acá; volvé a tocar «${submitLabel}» para reintentar.`);
       submitting.current = false;
       setSaving(false);
     }
@@ -54,6 +62,36 @@ export function NoteForm({ initial, submitLabel, disabled = false, onSubmit }: N
         autoFocus={!initial}
         editable={!blocked}
       />
+      <Text style={styles.label}>Día (opcional)</Text>
+      {date ? (
+        <View style={styles.row}>
+          <DateField value={date} onChange={setDate} style={styles.grow} />
+          <Pressable
+            style={styles.clearButton}
+            accessibilityRole="button"
+            accessibilityLabel="Quitar el día"
+            disabled={blocked}
+            onPress={() => setDate(null)}
+          >
+            <Text style={styles.clearText}>Quitar</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          {/* Arranca en hoy; después se toca la fecha para cambiarla. */}
+          <Pressable
+            style={styles.pickDay}
+            accessibilityRole="button"
+            accessibilityLabel="Elegir un día"
+            disabled={blocked}
+            onPress={() => setDate(todayIso())}
+          >
+            <Ionicons name="calendar-outline" size={18} color={colors.primary} />
+            <Text style={styles.pickDayText}>Elegir un día</Text>
+          </Pressable>
+          <Text style={styles.hint}>Sin día: la nota queda en la lista general.</Text>
+        </>
+      )}
       <TextInput
         style={styles.contentInput}
         placeholder="Escribí tu nota…"
@@ -105,6 +143,25 @@ const makeStyles = (c: ThemeColors) =>
     lineHeight: 21,
   },
   problem: { color: c.danger, fontSize: 14, lineHeight: 20 },
+  label: { fontSize: 13, fontWeight: '600', color: c.textMuted, marginTop: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  grow: { flex: 1 },
+  clearButton: { padding: 10 },
+  clearText: { color: c.danger, fontWeight: '600' },
+  pickDay: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 20,
+    backgroundColor: c.surface,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  pickDayText: { fontSize: 15, color: c.primary, fontWeight: '600' },
+  hint: { fontSize: 13, color: c.textSubtle },
   submit: { backgroundColor: c.primary, borderRadius: 24, padding: 15, alignItems: 'center' },
   submitDisabled: { opacity: 0.4 },
   submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },

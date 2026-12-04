@@ -15,6 +15,7 @@ import type {
   Note,
   ReminderInput,
 } from '@/types';
+import { isIsoDay } from '@/utils/dates';
 
 /**
  * Copia de seguridad: exportar toda la agenda a un archivo de texto (JSON) y
@@ -38,6 +39,10 @@ import type {
  *   traiga.
  * - Una versión mayor que la de esta app se rechaza; una menor que 1 o que no
  *   es entera, también.
+ * - Campos opcionales que se sumaron sin cambiar de versión (las copias que
+ *   no los traen se leen con su valor de antes): `yearUnknown` de los eventos,
+ *   `required` de los campos y `date` de las notas (el día de la nota; sin él,
+ *   o si no es una fecha válida, la nota queda general).
  * - Quedan EXCLUIDOS en cualquier versión: las fotos (de eventos y de perfil)
  *   y las ideas de regalo. Un restore nunca los borra ni los modifica.
  */
@@ -200,7 +205,7 @@ export function buildBackup(snapshot: BackupSnapshot, now: Date = new Date()): B
         ...(fieldValues ? { fieldValues } : {}),
       };
     }),
-    notes: snapshot.notes.map(({ title, content }) => ({ title, content })),
+    notes: snapshot.notes.map(({ title, content, date }) => ({ title, content, date })),
     // Un saludo apunta a su evento por `ref`. Si apunta a un evento que ya no existe es un huérfano (el borrado
     // debió llevárselo por cascada): no se exporta ni se reconvierte en invitado.
     greetings: snapshot.greetings.flatMap(({ year, eventId, name, phone, greeted }): BackupGreeting[] => {
@@ -266,19 +271,19 @@ export function parseBackup(raw: string): ParseResult {
   try {
     data = JSON.parse(raw);
   } catch {
-    return { ok: false, error: 'El archivo no es un backup válido de Crono.' };
+    return { ok: false, error: 'Ese archivo no es una copia de seguridad de Crono.' };
   }
 
   if (!isRecord(data) || data.app !== 'crono') {
-    return { ok: false, error: 'El archivo no es un backup de Crono.' };
+    return { ok: false, error: 'Ese archivo no es una copia de seguridad de Crono.' };
   }
 
   const version = data.formatVersion;
   if (typeof version !== 'number' || !Number.isInteger(version) || version < MIN_SUPPORTED_FORMAT_VERSION) {
-    return { ok: false, error: 'El backup no declara una versión de formato válida.' };
+    return { ok: false, error: 'No se pudo leer esa copia de seguridad. Probá con otro archivo.' };
   }
   if (version > BACKUP_FORMAT_VERSION) {
-    return { ok: false, error: 'El backup viene de una versión más nueva de Crono. Actualizá la app.' };
+    return { ok: false, error: 'Esa copia de seguridad es de una versión más nueva de Crono. Actualizá la app y probá de nuevo.' };
   }
   // Lo que agregó v2 no se interpreta en un archivo v1 (ver CONTRATO DE VERSIONES).
   const v2 = version >= 2;
@@ -314,8 +319,8 @@ export function parseBackup(raw: string): ParseResult {
       ok: false,
       error:
         total > 0
-          ? `El backup no tiene datos válidos para restaurar (${total} elementos dañados).`
-          : 'El backup no tiene eventos ni notas para restaurar.',
+          ? 'La copia de seguridad está dañada y no se pudo recuperar nada.'
+          : 'La copia de seguridad está vacía: no tiene eventos ni notas para restaurar.',
     };
   }
 
@@ -452,14 +457,15 @@ export function matchExisting<T, E>(
 
 /**
  * Un evento es "el mismo" si coinciden título, tipo y fecha; una nota, si
- * coinciden título y contenido; un saludo, si coinciden año, nombre y teléfono.
+ * coinciden título, contenido y día (la misma nota en otro día es otra); un
+ * saludo, si coinciden año, nombre y teléfono.
  */
 export function eventKey(event: Pick<EventItem, 'title' | 'type' | 'date'>): string {
   return `${event.title.trim().toLowerCase()}|${event.type}|${event.date}`;
 }
 
-export function noteKey(note: Pick<Note, 'title' | 'content'>): string {
-  return `${note.title.trim().toLowerCase()}|${note.content.trim()}`;
+export function noteKey(note: Pick<Note, 'title' | 'content' | 'date'>): string {
+  return `${note.title.trim().toLowerCase()}|${note.content.trim()}|${note.date ?? ''}`;
 }
 
 export function greetingKey(greeting: Pick<Greeting, 'year' | 'name' | 'phone'>): string {
@@ -527,7 +533,7 @@ export function describeRestore(summary: RestoreSummary): { title: string; messa
   if (summary.skippedTypes > 0) warnings.push(`${plural(summary.skippedTypes, 'tipo no se pudo restaurar', 'tipos no se pudieron restaurar')} porque falta su base.`);
   if (summary.keptLocalTypes > 0) warnings.push(`Se conservó la personalización que ya tenías en ${plural(summary.keptLocalTypes, 'tipo de fábrica', 'tipos de fábrica')}.`);
   if (summary.ownBirthdayKept) warnings.push('Solo un evento puede ser "mi cumpleaños": el del archivo que sobraba se agregó como un evento común.');
-  if (summary.sourceFormatVersion < BACKUP_FORMAT_VERSION) warnings.push('Es una copia de un formato anterior: no incluye vínculos de saludos ni personalización de tipos de fábrica.');
+  if (summary.sourceFormatVersion < BACKUP_FORMAT_VERSION) warnings.push('Es una copia de una versión anterior de Crono: no trae a quién saludaste en cada evento ni los cambios que hiciste a los tipos de fábrica.');
   if (summary.refreshFailed) warnings.push('Se guardó todo, pero no se pudo actualizar alguna pantalla: cerrá y volvé a abrir Crono.');
 
   return { title: warnings.length > 0 ? 'Listo, con avisos' : 'Listo', message: [...lines, ...warnings].join('\n') };
@@ -548,7 +554,7 @@ function toEvent(value: unknown, v2: boolean): BackupEvent[] {
   // vacío. Si esa clave ya no existe al restaurar, se ve con el ícono/color
   // de reserva (FALLBACK_EVENT_TYPE_META) — no rompe la restauración.
   const typeOk = typeof type === 'string' && type.trim().length > 0;
-  const dateOk = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const dateOk = isIsoDay(date);
   const yearlyOk = yearly === 0 || yearly === 1;
   if (!titleOk || !typeOk || !dateOk || !yearlyOk) return [];
 
@@ -598,11 +604,12 @@ function toReminders(value: unknown): ReminderInput[] {
 
 function toNote(value: unknown): NewNote[] {
   if (!isRecord(value)) return [];
-  const { title, content } = value;
+  const { title, content, date } = value;
   if (typeof title !== 'string' || typeof content !== 'string') return [];
   if (title.trim().length === 0 && content.trim().length === 0) return [];
 
-  return [{ title, content }];
+  // Las copias anteriores a las notas por día no traen `date`: quedan generales.
+  return [{ title, content, date: isIsoDay(date) ? date : null }];
 }
 
 function isValidYear(year: unknown): year is number {

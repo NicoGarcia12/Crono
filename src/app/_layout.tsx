@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, StyleSheet, Text, View } from "react-native";
 import { Provider } from "react-redux";
 
-import { confirmAction, errorMessage } from "@/components/confirm";
+import { confirmAction } from "@/components/confirm";
 import { DialogHost } from "@/components/dialog-host";
 import { LockScreen } from "@/components/lock-screen";
 import { NameSetup } from "@/components/name-setup";
@@ -21,7 +21,7 @@ import { loadEvents } from "@/store/events-slice";
 import { loadFieldValues } from "@/store/field-values-slice";
 import { loadNotes } from "@/store/notes-slice";
 import { loadSettings } from "@/store/settings-slice";
-import { useTheme } from "@/theme/use-theme";
+import { useNativeColorScheme, useTheme } from "@/theme/use-theme";
 
 /**
  * Layout raíz de la app (Expo Router).
@@ -33,8 +33,8 @@ import { useTheme } from "@/theme/use-theme";
  * Orden de arranque:
  *  1. Abrir/migrar SQLite y cargar datos a Redux (mientras, se ve el splash).
  *  2. Pedir desbloqueo con la huella/PIN del sistema (LockScreen).
- *  3. Si es el primer uso, pedir el nombre (NameSetup). Ahí, después de la
- *     bienvenida, se explica y se pide el permiso de avisos.
+ *  3. Si es el primer uso, pedir el nombre (NameSetup). El permiso de avisos
+ *     no se pide ahí: se ofrece al guardar el primer evento.
  *  4. Mostrar la app (tabs). La primera vez, Agenda muestra la tarjeta inicial
  *     del recorrido guiado ("Antes de empezar" + si se lo quiere ver).
  */
@@ -76,10 +76,12 @@ function recoverReminders(): Promise<void> {
         }
         if (report.status === "incomplete") {
           problem =
-            "No se pudo completar la actualización o limpieza de avisos. Los anteriores pueden seguir apareciendo. Podés reintentar sin cerrar la app.";
+            "Algunos avisos no se pudieron poner al día y quizás te llegue alguno viejo. Podés reintentar ahora.";
         }
       } catch (error: unknown) {
-        problem = `No se pudieron recuperar los avisos: ${errorMessage(error)}`;
+        // El detalle técnico va a la consola; a la persona, un mensaje simple.
+        console.error("No se pudieron recuperar los avisos", error);
+        problem = "No se pudieron revisar tus avisos. Podés reintentar ahora.";
       }
       if (
         !problem ||
@@ -137,7 +139,11 @@ export default function RootLayout() {
     }
 
     bootstrap()
-      .catch((error: unknown) => setInitError(errorMessage(error)))
+      .catch((error: unknown) => {
+        // El detalle técnico va a la consola; en pantalla, qué puede hacer la persona.
+        console.error("No se pudo iniciar Crono", error);
+        setInitError("Cerrá la app y volvé a abrirla. Si sigue pasando, reiniciá el celular.");
+      })
       .finally(() => {
         setReady(true);
         SplashScreen.hideAsync();
@@ -170,6 +176,7 @@ function Gates() {
   const handleUnlock = useCallback(() => setUnlocked(true), []);
   const displayName = useAppSelector((state) => state.settings.displayName);
   const { name: themeName, colors } = useTheme();
+  useNativeColorScheme();
 
   // Si la app pasa a segundo plano por más del período de gracia, se vuelve a
   // bloquear (como una app de banco). Ausencias breves —incluidos los diálogos

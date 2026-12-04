@@ -55,7 +55,7 @@ export function TagsField({ value, onChange }: TagsFieldProps) {
         <TextInput
           style={styles.input}
           accessibilityLabel="Nueva etiqueta"
-          placeholder="Ej: familia, amigos, trabajo…"
+          placeholder="Ej: familia"
           placeholderTextColor={colors.textSubtle}
           value={text}
           onChangeText={setText}

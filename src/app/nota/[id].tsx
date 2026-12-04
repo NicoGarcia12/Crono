@@ -3,7 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { confirmDestructive, errorMessage, notify } from '@/components/confirm';
+import { confirmDestructive, notify } from '@/components/confirm';
 import { NoteForm } from '@/components/note-form';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { editNote, removeNote } from '@/store/notes-slice';
@@ -55,7 +55,8 @@ export default function EditarNotaScreen() {
       deleted = true;
       router.back();
     } catch (error: unknown) {
-      notify('No se pudo eliminar la nota', `${errorMessage(error)}. La nota sigue guardada; volvé a tocar el botón de eliminar para reintentar.`);
+      console.error('No se pudo eliminar la nota', error);
+      notify('No se pudo eliminar la nota', 'La nota sigue guardada; volvé a tocar el botón de eliminar para reintentar.');
     } finally {
       if (!deleted) {
         operation.current = false;

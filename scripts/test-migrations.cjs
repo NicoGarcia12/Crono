@@ -207,13 +207,15 @@ function seed(db, v) {
 }
 
 function assertPreserved(db, initialVersion) {
-  assert.equal(version(db), 15);
+  assert.equal(version(db), 17);
   assert.deepEqual(db.prepare('PRAGMA integrity_check').all().map((row) => row.integrity_check), ['ok']);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   if (initialVersion === 0) return;
   assert.deepEqual(db.prepare('SELECT id FROM events ORDER BY id').all().map((row) => row.id), [101, 102, 103, 104]);
   assert.equal(db.prepare("SELECT value FROM settings WHERE key = 'display_name'").get().value, 'Identidad existente');
   assert.equal(db.prepare('SELECT content FROM notes WHERE id = 301').get().content, "Texto con ñ y 'comillas'");
+  // v16: las notas que ya existían quedan generales (sin día).
+  assert.equal(db.prepare('SELECT date FROM notes WHERE id = 301').get().date, null);
   assert.equal(db.prepare('SELECT title FROM events WHERE id = 101').get().title, 'Ana cumpleaños');
   assert.equal(db.prepare('SELECT date FROM events WHERE id = 101').get().date, '2000-06-12');
   if (initialVersion >= 4) {
@@ -389,8 +391,60 @@ if (process.argv[2] === '--crash') {
     const db = new DatabaseSync(path.join(dir, 'web.db'));
     const trace = await migrate(db, {}, 'web');
     assert.equal(trace.some((sql) => sql.includes('journal_mode')), false);
-    assert.equal(trace.filter((sql) => sql === 'COMMIT').length, 15);
+    assert.equal(trace.filter((sql) => sql === 'COMMIT').length, 17);
     assertPreserved(db, 0);
+    db.close();
+  }));
+
+  test('v16 → v17: repara notes.date de la vieja v16 del renombre y conserva la de develop', async () => withDirectory(async (dir) => {
+    const fixture = path.join(dir, 'fixture-15.db');
+    await createFixture(fixture, 15);
+    const noteColumns = (db) => db.prepare('PRAGMA table_info(notes)').all().map(({ name }) => name);
+    const labels = (db) => [
+      db.prepare("SELECT label FROM event_types WHERE key = 'aniversario'").get().label,
+      db.prepare("SELECT label FROM event_bases WHERE key = 'aniversario'").get().label,
+    ];
+    const notes = (db) => db.prepare('SELECT id, title, content, created_at, updated_at FROM notes ORDER BY id').all()
+      .map((row) => ({ ...row }));
+    const oldLabels = `
+      UPDATE event_types SET label = 'Aniversario' WHERE key = 'aniversario';
+      UPDATE event_bases SET label = 'Aniversario' WHERE key = 'aniversario';
+    `;
+
+    // Base que corrió la vieja v16 de esta rama: renombre hecho y sin notes.date.
+    const legacyFile = path.join(dir, 'legacy-v16.db');
+    copyFileSync(fixture, legacyFile);
+    let db = new DatabaseSync(legacyFile);
+    db.exec(`
+      UPDATE event_types SET label = 'Fecha especial' WHERE key = 'aniversario' AND is_builtin = 1;
+      UPDATE event_bases SET label = 'Fecha especial' WHERE key = 'aniversario' AND is_builtin = 1;
+      PRAGMA user_version = 16;
+    `);
+    assert.equal(noteColumns(db).includes('date'), false);
+    const legacyNotes = notes(db);
+    await migrate(db);
+    assert.equal(version(db), 17);
+    assert.equal(noteColumns(db).includes('date'), true);
+    assert.deepEqual(notes(db), legacyNotes);
+    assert.equal(db.prepare('SELECT date FROM notes WHERE id = 301').get().date, null);
+    assert.deepEqual(labels(db), ['Fecha especial', 'Fecha especial']);
+    db.close();
+
+    // Base de develop: v16 con notes.date (y una nota con día) y la etiqueta vieja.
+    const developFile = path.join(dir, 'develop-v16.db');
+    copyFileSync(fixture, developFile);
+    db = new DatabaseSync(developFile);
+    db.exec(oldLabels);
+    await assert.rejects(migrate(db, {
+      onCommit: (connection) => { if (version(connection) === 16) throw STOP; },
+    }), (error) => error === STOP);
+    db.exec("UPDATE notes SET date = '2020-03-04' WHERE id = 301");
+    const developNotes = notes(db);
+    await migrate(db);
+    assert.equal(version(db), 17);
+    assert.deepEqual(notes(db), developNotes);
+    assert.equal(db.prepare('SELECT date FROM notes WHERE id = 301').get().date, '2020-03-04');
+    assert.deepEqual(labels(db), ['Fecha especial', 'Fecha especial']);
     db.close();
   }));
 }

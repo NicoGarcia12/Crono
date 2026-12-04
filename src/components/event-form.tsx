@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { errorMessage } from '@/components/confirm';
+import { BirthdayFields } from '@/components/birthday-fields';
 import { DateField, TimeField } from '@/components/date-time-field';
 import { PhotoPicker } from '@/components/photo-picker';
 import { RemindersField } from '@/components/reminders-field';
@@ -17,7 +17,8 @@ import {
 } from '@/constants/use-event-types';
 import { useAppSelector } from '@/store';
 import { MY_BIRTHDAY_TYPE_KEY, type EventItem, type EventType, type FieldValues, type NewEvent, type ReminderInput } from '@/types';
-import { ageThisYear, dateToIso, dateWithAgeThisYear } from '@/utils/dates';
+import { birthYearInputFrom, EMPTY_BIRTH_YEAR, resolveBirthday, type BirthYearInput } from '@/utils/birth-year';
+import { dateToIso } from '@/utils/dates';
 import type { ThemeColors } from '@/theme/theme';
 import { useThemeColors } from '@/theme/use-theme';
 
@@ -63,9 +64,10 @@ export function EventForm({ initial, submitLabel, onSubmit }: EventFormProps) {
   );
   const [tags, setTags] = useState<string[]>(initial?.tags.map((tag) => tag.name) ?? []);
   const [photoUri, setPhotoUri] = useState<string | null>(initial?.photoUri ?? null);
-  // Edad que cumple este año: se deriva de la fecha, y al escribirla cambia la fecha.
-  const [ageText, setAgeText] = useState(() => String(ageThisYear(initial?.date ?? dateToIso(new Date()))));
-  const [yearUnknown, setYearUnknown] = useState(initial?.yearUnknown === 1);
+  // Año de nacimiento / edad (solo tipos con edad): se guarda lo escrito y en qué campo; ver birth-year.ts.
+  const [birthYear, setBirthYear] = useState<BirthYearInput>(() =>
+    initial ? birthYearInputFrom(initial) : EMPTY_BIRTH_YEAR,
+  );
   const savedValues = useAppSelector((state) => (initial ? state.fieldValues.byEvent[initial.id] : undefined));
   const [fieldValues, setFieldValues] = useState<FieldValues>(() => savedValues ?? {});
   const fieldSpecs = useEventFieldSpecs(type);
@@ -86,31 +88,20 @@ export function EventForm({ initial, submitLabel, onSubmit }: EventFormProps) {
    */
   const yearly = isMine || (isEditing ? initial.yearly === 1 : (base?.yearly ?? false));
 
+  // En tipos con edad, la fecha a guardar lleva el año de los campos Año/Edad (o queda sin año).
+  const birthday = hasAge ? resolveBirthday(date, birthYear) : null;
+
   const fieldsProblem = fieldValuesProblem(fieldSpecs, fieldValues);
-  const canSave = title.trim().length > 0 && (!requiresTime || time !== null) && fieldsProblem === null;
+  const canSave =
+    title.trim().length > 0 &&
+    (!requiresTime || time !== null) &&
+    fieldsProblem === null &&
+    (birthday === null || birthday.ok);
 
   const selectType = (t: EventType) => {
     // Una vez creado, el evento queda atado a su tipo: solo se editan sus campos.
     if (isEditing) return;
     setType(t);
-  };
-
-  /**
-   * Escribir la edad que cumple este año fija el año de nacimiento (día y mes
-   * no cambian). Se guarda también lo tipeado para poder borrar el campo sin
-   * que "salte" solo mientras se escribe.
-   */
-  const handleAgeChange = (value: string) => {
-    setAgeText(value);
-    const age = Number.parseInt(value, 10);
-    if (!Number.isInteger(age) || age < 0 || age > 130) return;
-    setDate(dateWithAgeThisYear(date, age));
-  };
-
-  /** Al elegir la fecha, la edad mostrada se recalcula sola. */
-  const handleDateChange = (isoDate: string) => {
-    setDate(isoDate);
-    setAgeText(String(ageThisYear(isoDate)));
   };
 
   const handleSubmit = async () => {
@@ -126,7 +117,8 @@ export function EventForm({ initial, submitLabel, onSubmit }: EventFormProps) {
       await onSubmit({
         title: title.trim(),
         type: isMine ? MY_BIRTHDAY_TYPE_KEY : type,
-        date,
+        // canSave ya descartó un año/edad inválidos: acá `birthday` es null u ok.
+        date: birthday?.ok ? birthday.date : date,
         time,
         description: description.trim() || null,
         // Si el evento vino de un contacto, conserva de quién es.
@@ -139,11 +131,13 @@ export function EventForm({ initial, submitLabel, onSubmit }: EventFormProps) {
         isMine: initial?.isMine ?? 0,
         tags,
         photoUri,
-        yearUnknown: hasAge && yearUnknown ? 1 : 0,
+        yearUnknown: birthday?.ok ? birthday.yearUnknown : 0,
         fieldValues: values,
       });
     } catch (error: unknown) {
-      setSubmitError(`No se pudo guardar: ${errorMessage(error)}`);
+      // La persona ve qué pasó y qué hacer; el error técnico queda en la consola.
+      console.error('No se pudo guardar el evento', error);
+      setSubmitError('No se pudo guardar el evento. Lo que cargaste sigue acá: volvé a intentarlo.');
     } finally {
       setSaving(false);
     }
@@ -193,7 +187,12 @@ export function EventForm({ initial, submitLabel, onSubmit }: EventFormProps) {
       )}
 
       <Text style={styles.label}>Fecha</Text>
-      <DateField value={date} onChange={handleDateChange} />
+      {/* Cumpleaños (tipos con edad): día y mes, con año y edad opcionales. */}
+      {hasAge ? (
+        <BirthdayFields date={date} onDateChange={setDate} birthYear={birthYear} onBirthYearChange={setBirthYear} />
+      ) : (
+        <DateField value={date} onChange={setDate} />
+      )}
 
       <Text style={styles.label}>{requiresTime ? 'Hora' : 'Hora (opcional)'}</Text>
       <View style={styles.row}>
@@ -205,40 +204,6 @@ export function EventForm({ initial, submitLabel, onSubmit }: EventFormProps) {
         ) : null}
       </View>
 
-      {/* Edad: se puede cargar en vez del año de nacimiento, o marcar que no se sabe. */}
-      {hasAge ? (
-        <>
-          <View style={[styles.row, styles.switchRow]}>
-            <Text style={styles.switchLabel}>No sé el año de nacimiento</Text>
-            <Switch
-              accessibilityLabel="No sé el año de nacimiento"
-              value={yearUnknown}
-              onValueChange={setYearUnknown}
-              trackColor={{ true: colors.primary }}
-            />
-          </View>
-          {!yearUnknown ? (
-            <>
-              <Text style={styles.label}>Cumple este año (opcional)</Text>
-              <View style={styles.row}>
-                <TextInput
-                  style={[styles.input, styles.ageInput]}
-                  accessibilityLabel="Edad que cumple este año"
-                  placeholder="30"
-                  placeholderTextColor={colors.textSubtle}
-                  keyboardType="number-pad"
-                  value={ageText}
-                  onChangeText={handleAgeChange}
-                />
-                <Text style={styles.ageHint}>
-                  {`años en ${new Date().getFullYear()} · nació en ${date.slice(0, 4)}`}
-                </Text>
-              </View>
-            </>
-          ) : null}
-        </>
-      ) : null}
-
       {/* Solo si el tipo tiene saludo por WhatsApp: el teléfono habilita el botón. */}
       {hasPhone ? (
         <>
@@ -246,7 +211,7 @@ export function EventForm({ initial, submitLabel, onSubmit }: EventFormProps) {
           <TextInput
             style={styles.input}
             accessibilityLabel="Teléfono"
-            placeholder="+54 9 11 5555-5555"
+            placeholder="Ej: 11 5555-5555"
             placeholderTextColor={colors.textSubtle}
             keyboardType="phone-pad"
             value={phone}
@@ -298,8 +263,6 @@ const makeStyles = (c: ThemeColors) =>
   container: { flex: 1, backgroundColor: c.background },
   content: { padding: 16, paddingBottom: 48, gap: 8 },
   label: { fontSize: 13, fontWeight: '600', color: c.textMuted, marginTop: 8 },
-  ageInput: { width: 80, textAlign: 'center' },
-  ageHint: { flex: 1, fontSize: 13, color: c.textSubtle },
   mineLabel: { flex: 1, gap: 2 },
   mineHint: { fontSize: 12, color: c.textSubtle },
   input: {
@@ -328,8 +291,6 @@ const makeStyles = (c: ThemeColors) =>
   chipActiveBlue: { backgroundColor: c.primary, borderColor: c.primary },
   chipText: { fontSize: 13, color: c.textMuted },
   chipTextActive: { color: '#fff', fontWeight: '600' },
-  switchRow: { justifyContent: 'space-between', marginTop: 12 },
-  switchLabel: { fontSize: 15, color: c.text },
   repeatHint: { fontSize: 13, color: c.textSubtle, marginTop: 12 },
   problem: { fontSize: 13, color: c.danger, marginTop: 12 },
   submit: {

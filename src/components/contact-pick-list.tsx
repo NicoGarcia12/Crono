@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { ContactCandidate } from '@/contacts/birthday-import';
-import { formatLongDate } from '@/utils/dates';
+import { formatDayMonth, formatLongDate } from '@/utils/dates';
 import type { ThemeColors } from '@/theme/theme';
 import { useThemeColors } from '@/theme/use-theme';
 
@@ -100,7 +100,9 @@ export function ContactPickList({ candidates, onContinue, onDelete }: ContactPic
                 </Text>
                 <Text style={styles.rowHint} numberOfLines={1}>
                   {item.suggestedDate
-                    ? `Cumpleaños en tus contactos: ${formatLongDate(item.suggestedDate)}`
+                    ? `Cumpleaños en tus contactos: ${
+                        item.suggestedHasYear ? formatLongDate(item.suggestedDate) : formatDayMonth(item.suggestedDate)
+                      }`
                     : item.phone ?? 'Sin teléfono'}
                 </Text>
               </View>

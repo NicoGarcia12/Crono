@@ -25,6 +25,7 @@ const evento = (over: Partial<EventItem> & { id: number }): EventItem => ({
 const nota = (over: Partial<Note> & { id: number }): Note => ({
   title: 'Lista del súper',
   content: 'Pan, leche, café',
+  date: null,
   createdAt: '2026-07-01T10:00:00.000Z',
   updatedAt: '2026-07-01T10:00:00.000Z',
   ...over,

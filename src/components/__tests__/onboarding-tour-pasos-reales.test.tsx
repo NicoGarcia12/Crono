@@ -117,7 +117,7 @@ describe("<OnboardingTour /> con los pasos reales", () => {
 
     expect(await screen.findByText("Antes de empezar")).toBeTruthy();
     expect(
-      screen.getByText(/único recordatorio de algo importante/),
+      screen.getByText(/Todo lo que guardás queda en tu celular/),
     ).toBeTruthy();
   });
 

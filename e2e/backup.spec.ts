@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
+import { cargarFechaDeCumple } from './cumpleanos';
 import { empezarSinRecorrido } from './primer-uso';
 
 /**
@@ -14,7 +15,7 @@ test('exporta la agenda y la restaura en un celular vacío', async ({ page, cont
   await page.getByLabel('Agregar evento').click();
   await page.getByPlaceholder('Ej: Cumpleaños de mamá').fill('Cumple de mamá');
   await page.getByText('Cumpleaños', { exact: true }).last().click();
-  await page.getByLabel('Fecha').fill('1965-07-20');
+  await cargarFechaDeCumple(page, { dia: 20, mes: 'julio', anio: 1965 });
   await page.getByText('Crear evento').click();
   await expect(page.getByText('Cumple de mamá').first()).toBeVisible();
 

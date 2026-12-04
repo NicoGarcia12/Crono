@@ -141,6 +141,11 @@ describe('foto de perfil', () => {
 
     expect(profilePhoto).toBe(NEW);
     expect(notify).toHaveBeenCalledTimes(1);
+    // Aviso en lenguaje natural: sin "copias" ni el error crudo del sistema de archivos.
+    expect(notify).toHaveBeenCalledWith(
+      'Quedaron fotos por borrar',
+      'Tus datos y tus fotos están bien. Crono no pudo borrar algunas fotos que ya no usás y lo va a volver a intentar al abrir la app o al guardar otra foto.',
+    );
     expect(disk.has(OLD)).toBe(true);
 
     await saveProfilePhoto(NEW);

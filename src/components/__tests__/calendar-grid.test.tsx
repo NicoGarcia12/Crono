@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react-native';
 import { renderWithStore } from '@/test-utils';
 
 import { CalendarGrid } from '@/components/calendar-grid';
-import type { EventItem } from '@/types';
+import type { EventItem, Note } from '@/types';
 
 const event = (overrides: Partial<EventItem> & { id: number }): EventItem => ({
   title: 'Evento',
@@ -22,11 +22,20 @@ const event = (overrides: Partial<EventItem> & { id: number }): EventItem => ({
   ...overrides,
 });
 
+const nota = (id: number, date: string): Note => ({
+  id,
+  title: `Nota ${id}`,
+  content: '',
+  date,
+  createdAt: '2026-07-01T10:00:00.000Z',
+  updatedAt: '2026-07-01T10:00:00.000Z',
+});
+
 describe('<CalendarGrid />', () => {
   const selectedIso = '2026-07-15';
   const accessibleDay = 'Día 15 de julio de 2026, 2 eventos: Cumpleaños y Cita médica, seleccionado';
 
-  const renderGrid = async () => {
+  const renderGrid = async (notesByDay = new Map<string, Note[]>()) => {
     const dayEvents = [
       event({ id: 1, type: 'cumpleanos' }),
       event({ id: 2, type: 'cita_medica' }),
@@ -34,8 +43,9 @@ describe('<CalendarGrid />', () => {
 
     await renderWithStore(
       <CalendarGrid
-        weeks={[[new Date(2026, 6, 15)]]}
+        weeks={[[new Date(2026, 6, 15), new Date(2026, 6, 16)]]}
         eventsByDay={new Map([[selectedIso, dayEvents]])}
+        notesByDay={notesByDay}
         currentMonth={6}
         selectedIso={selectedIso}
         onSelect={jest.fn()}
@@ -53,5 +63,22 @@ describe('<CalendarGrid />', () => {
     await renderGrid();
 
     expect(screen.getByRole('button', { name: accessibleDay, selected: true })).toBeTruthy();
+  });
+
+  it('marca los días con nota con una señal propia, distinta de los puntos de eventos', async () => {
+    await renderGrid(new Map([['2026-07-16', [nota(1, '2026-07-16'), nota(2, '2026-07-16')]]]));
+
+    expect(screen.getByTestId('marca-nota-2026-07-16')).toBeTruthy();
+    // El día 15 tiene eventos pero ninguna nota: sus puntos no llevan la marca de nota.
+    expect(screen.queryByTestId('marca-nota-2026-07-15')).toBeNull();
+    expect(screen.getByLabelText('Día 16 de julio de 2026, sin eventos, 2 notas')).toBeTruthy();
+  });
+
+  it('suma la nota a la descripción del día que también tiene eventos', async () => {
+    await renderGrid(new Map([[selectedIso, [nota(1, selectedIso)]]]));
+
+    expect(
+      screen.getByLabelText('Día 15 de julio de 2026, 2 eventos: Cumpleaños y Cita médica, 1 nota, seleccionado'),
+    ).toBeTruthy();
   });
 });

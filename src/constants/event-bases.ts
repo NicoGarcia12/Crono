@@ -27,7 +27,7 @@ export const DEFAULT_EVENT_BASES: Record<
     requiresTime: false,
     capabilities: ['edad', 'saludado', 'whatsapp', 'regalos'],
   },
-  aniversario: { label: 'Aniversario', yearly: true, requiresTime: false, capabilities: ['anios'] },
+  aniversario: { label: 'Fecha especial', yearly: true, requiresTime: false, capabilities: ['anios'] },
   festivo: { label: 'Festivo', yearly: true, requiresTime: false, capabilities: [] },
   cita_medica: { label: 'Cita médica', yearly: false, requiresTime: true, capabilities: [] },
 };
@@ -103,7 +103,7 @@ export function unavailableCapabilities(
   if (needYearly.length > 0) {
     const verb = needYearly.length === 1 ? 'necesita' : 'necesitan';
     const onlyAnios = needYearly.every((c) => c === 'anios');
-    const suggestion = onlyAnios ? 'Aniversario' : needYearly.includes('anios') ? 'Cumpleaños o Aniversario' : 'Cumpleaños';
+    const suggestion = onlyAnios ? 'Fecha especial' : needYearly.includes('anios') ? 'Cumpleaños o Fecha especial' : 'Cumpleaños';
     hints.push(
       where === 'tipo'
         ? `${joinLabels(needYearly)} ${verb} una base que se repita todos los años: probá con ${suggestion}.`

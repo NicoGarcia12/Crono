@@ -2,6 +2,9 @@
 # develop -> release/<semver> -> rama default (main/master).
 # GITHUB_TOKEN puede disparar workflow_dispatch: ejecutamos la validación real
 # de pr-origin sobre la rama release, sin PAT ni estados verdes sintéticos.
+# Agregado local de Crono (no está en la plantilla; un reset de `eng sync` lo pierde): también
+# se despacha ci.yml, porque el PR abierto con GITHUB_TOKEN no dispara pull_request y el check
+# requerido `test` quedaría ausente.
 name: Cut Release
 
 on:
@@ -152,5 +155,7 @@ jobs:
             --head "release/$VERSION" \
             --title "Release $NEXT" \
             --body "Changelog generado con git-cliff a partir de los PRs mergeados a develop desde la release anterior. Revisar antes de mergear: se publican el tag y el Release $NEXT.")"
-          # El dispatch ejecuta el check en el SHA de release, no en el de la rama default.
+          # Los dispatch ejecutan los checks requeridos (pr-origin y test) en el SHA de release,
+          # no en el de la rama default.
           gh workflow run pr-origin-check.yml --ref "release/$VERSION" -f "pr_number=${PR_URL##*/}"
+          gh workflow run ci.yml --ref "release/$VERSION"

@@ -1,6 +1,8 @@
 # CI: en cada push/PR corre typecheck, tests unitarios y e2e.
-# workflow_dispatch: el PR de release lo abre Cut Release con GITHUB_TOKEN, que no dispara
-# pull_request; Cut Release lo ejecuta sobre release/<semver> para que el check `test` exista.
+# Cut Release ejecuta este workflow sobre release/<semver> (por la línea marcador de abajo y
+# workflow_dispatch): el PR de release lo abre GITHUB_TOKEN, que no dispara pull_request ni
+# push, y sin esto el check requerido `test` no existiría en ese PR.
+# cut-release: dispatch
 name: CI
 
 on:

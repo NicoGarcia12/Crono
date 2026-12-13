@@ -1,7 +1,10 @@
 # Plantilla de agentes-ia publicada en este repo por `eng sync` (reset de workflows de protección de main):
 # develop -> release/<semver> -> rama default (main/master).
-# GITHUB_TOKEN puede disparar workflow_dispatch: ejecutamos la validación real
-# de pr-origin sobre la rama release, sin PAT ni estados verdes sintéticos.
+# GITHUB_TOKEN no dispara pull_request ni push, pero sí workflow_dispatch: ejecutamos la
+# validación real de pr-origin sobre la rama release, sin PAT ni estados verdes sintéticos.
+# Los demás checks requeridos del repo se suman con una línea exacta en su workflow, que
+# además debe declarar workflow_dispatch sin inputs obligatorios:
+#   # cut-release: dispatch
 name: Cut Release
 
 on:
@@ -75,24 +78,28 @@ jobs:
           RELEASED=()
           [ -z "$ANCHOR" ] || RELEASED=(--not "$ANCHOR")
           git rev-list HEAD "${RELEASED[@]}" > "$RUNNER_TEMP/unreleased-shas"
-          # Una línea por PR, en orden de merge: su título (con !: si el cuerpo declara
-          # BREAKING CHANGE) y (#N) si el título no lo trae. git-cliff los agrupa con el cliff.toml.
-          gh pr list -R "$REPO" --state merged --base develop --limit 10000 --json number,title,body,headRefName,mergedAt,mergeCommit \
-            | jq -r --rawfile shas "$RUNNER_TEMP/unreleased-shas" --arg base "$BASE_BRANCH" --argjson since "$SINCE" '
+          # Los PRs del release en orden de merge, incluidos los que el cliff.toml descarta: el PR
+          # de release junta sus secciones Pre-deploy y Post-deploy.
+          gh pr list -R "$REPO" --state merged --base develop --limit 10000 --json number,title,url,body,headRefName,mergedAt,mergeCommit \
+            | jq --rawfile shas "$RUNNER_TEMP/unreleased-shas" --arg base "$BASE_BRANCH" --argjson since "$SINCE" '
                 ($shas | split("\n") | map(select(. != "") | {key: ., value: true}) | from_entries) as $unreleased
                 | map(select(
                     $unreleased[.mergeCommit.oid // ""]
                     and (.headRefName | startswith("release/") | not)
                     and .headRefName != $base
                     and (.mergedAt | fromdateiso8601) > $since))
-                | sort_by(.mergedAt, .number)[]
+                | sort_by(.mergedAt, .number)
+                | map({number, title, url, body: (.body // "")})' > "$RUNNER_TEMP/release-prs.json"
+          # Una línea por PR, en orden de merge: su título (con !: si el cuerpo declara
+          # BREAKING CHANGE) y (#N) si el título no lo trae. git-cliff los agrupa con el cliff.toml.
+          jq -r '.[]
                 | .number as $n
                 | (.title | gsub("^\\s+|\\s+$"; "")) as $title
-                | (if (.body // "") | test("(^|\\n)BREAKING[ -]CHANGE:")
+                | (if .body | test("(^|\\n)BREAKING[ -]CHANGE:")
                    then $title | sub("^(?<type>[A-Za-z]+(\\([^)]*\\))?)!?:"; "\(.type)!:")
                    else $title end)
                 | if contains("(#\($n))") then . else "\(.) (#\($n))" end
-                | "--with-commit=\(.)"' > "$RUNNER_TEMP/release-cliff-args"
+                | "--with-commit=\(.)"' "$RUNNER_TEMP/release-prs.json" > "$RUNNER_TEMP/release-cliff-args"
           mapfile -t WITH < "$RUNNER_TEMP/release-cliff-args"
           # HEAD..HEAD es un rango vacío: los únicos "commits" son los PRs. El contexto trae la
           # versión calculada y solo los PRs que el cliff.toml no descarta.
@@ -140,6 +147,9 @@ jobs:
           git commit -m "chore(release): $NEXT"
           git push origin "release/$VERSION"
 
+      # El body junta, por PR del release, los ítems "- [ ]" de sus secciones ## Pre-deploy y
+      # ## Post-deploy (sin comentarios HTML ni ítems vacíos). jq los copia como texto: el
+      # contenido de los PRs nunca pasa por el shell.
       - name: Abrir el PR de release y disparar sus checks
         if: steps.version.outputs.version != ''
         env:
@@ -147,10 +157,36 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           NEXT: ${{ steps.version.outputs.next }}
         run: |
+          jq -r --arg next "$NEXT" '
+            def items($section):
+              .body | gsub("\r"; "") | gsub("<!--[\\s\\S]*?-->"; "")
+              | reduce (split("\n")[]) as $line ({open: false, items: []};
+                  if $line | test("^#{1,2}\\s") then .open = ($line | test("^##\\s+\($section)\\s*$"; "i"))
+                  elif .open and ($line | test("^- \\[ \\]\\s+\\S")) then .items += [$line]
+                  else . end)
+              | .items;
+            def notes($section; $when):
+              [.[] | {pr: ., items: items($section)} | select(.items != [])] as $prs
+              | "", "## \($section)", "",
+                if $prs == [] then "No hay acciones de \($section | ascii_downcase) en los PRs de este release."
+                else $when,
+                  ($prs[] | "", "### [#\(.pr.number)](\(.pr.url)) \(.pr.title | gsub("^\\s+|\\s+$"; ""))", "", .items[])
+                end;
+            "Changelog generado con git-cliff a partir de los PRs mergeados a develop desde la release anterior. Revisar antes de mergear: se publican el tag y el Release \($next).",
+            notes("Pre-deploy"; "Tildá cada ítem cuando esté hecho, antes de mergear este PR (al mergearlo se publica el release y arranca el deploy)."),
+            notes("Post-deploy"; "Tildá cada ítem después de mergear este PR, cuando termine el deploy.")' \
+            "$RUNNER_TEMP/release-prs.json" > "$RUNNER_TEMP/release-pr-body.md"
           PR_URL="$(gh pr create \
             --base "$BASE_BRANCH" \
             --head "release/$VERSION" \
             --title "Release $NEXT" \
-            --body "Changelog generado con git-cliff a partir de los PRs mergeados a develop desde la release anterior. Revisar antes de mergear: se publican el tag y el Release $NEXT.")"
+            --body-file "$RUNNER_TEMP/release-pr-body.md")"
           # El dispatch ejecuta el check en el SHA de release, no en el de la rama default.
           gh workflow run pr-origin-check.yml --ref "release/$VERSION" -f "pr_number=${PR_URL##*/}"
+          # Workflows de develop que optaron con la línea marcador: corren sobre el mismo SHA.
+          for WORKFLOW in .github/workflows/*.yml .github/workflows/*.yaml; do
+            [ -f "$WORKFLOW" ] || continue
+            [ "${WORKFLOW##*/}" != pr-origin-check.yml ] || continue
+            grep -Eq '^# cut-release: dispatch[[:space:]]*$' "$WORKFLOW" || continue
+            gh workflow run "${WORKFLOW##*/}" --ref "release/$VERSION"
+          done

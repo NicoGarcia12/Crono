@@ -50,3 +50,6 @@ example
 
 # capturas de evidencia de PRs (se suben como adjuntos del PR, no al repo)
 .claude-screenshots/
+
+# Android native module build output
+modules/*/android/build/
